@@ -386,7 +386,7 @@ function App() {
           }
           if (cursor >= targets.length) return;
           const photo = targets[cursor++];
-          invoke<string>("get_preview", { path: photo.path })
+          invoke<string>("get_preview", { path: photo.path }).then((p) => convertFileSrc(p))
             .then((dataUrl) => {
               if (myGeneration !== prefetchGeneration.current) return;
               cacheSet(
@@ -733,7 +733,7 @@ function App() {
 
     let cancelled = false;
     setLoadingPreview(true);
-    invoke<string>("get_preview", { path: current.path, isPrefetch: false })
+    invoke<string>("get_preview", { path: current.path, isPrefetch: false }).then((p) => convertFileSrc(p))
       .then((dataUrl) => {
         if (!cancelled) {
           cacheSet(previewCache.current, current.path, dataUrl);
@@ -757,7 +757,7 @@ function App() {
         !previewCache.current.has(p.path) &&
         !failedPreviews.current.has(p.path)
       ) {
-        invoke<string>("get_preview", { path: p.path, isPrefetch: true })
+        invoke<string>("get_preview", { path: p.path, isPrefetch: true }).then((p) => convertFileSrc(p))
           .then((dataUrl) => {
             cacheSet(previewCache.current, p.path, dataUrl);
             forceCacheRerender();

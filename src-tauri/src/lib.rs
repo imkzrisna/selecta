@@ -245,9 +245,8 @@ fn get_preview(path: String, app: AppHandle, is_prefetch: Option<bool>) -> Resul
             && entry.preview_version == PREVIEW_VERSION
         {
             if let Ok(thumb) = cache::thumb_path(&app, &path) {
-                if let Ok(bytes) = fs::read(&thumb) {
-                    let b64 = general_purpose::STANDARD.encode(bytes);
-                    return Ok(format!("data:image/jpeg;base64,{}", b64));
+                if thumb.exists() {
+                    return Ok(thumb.to_string_lossy().to_string());
                 }
                 // Index bilang valid tapi file thumbnail hilang (mis.
                 // dihapus manual) -> jangan error, jatuh ke generate ulang.
@@ -258,17 +257,12 @@ fn get_preview(path: String, app: AppHandle, is_prefetch: Option<bool>) -> Resul
     // --- Cache miss / invalid: generate preview ---
     // Semua ekstensi (termasuk JPG) lewat sips: resize + kompresi ke JPG.
     // Input asli TIDAK PERNAH ditimpa -- sips selalu menulis ke --out (file temp).
-    let tmp_dir = std::env::temp_dir().join("selecta-preview");
-    fs::create_dir_all(&tmp_dir).map_err(|e| e.to_string())?;
+    let thumb = cache::thumb_path(&app, &path)?;
+    let tmp = thumb.with_extension("part.jpg");
 
-    let file_stem = p
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .unwrap_or("preview");
-    let out_path = tmp_dir.join(format!("{}.jpg", file_stem));
-
-    // -Z 2048          -> resize proporsional, sisi terpanjang max 2048px
-    // -s formatOptions -> kompresi JPEG 80% (cukup tajam untuk culling)
+    // -Z 2048          -> sisi terpanjang max 2048px
+    // -s formatOptions -> JPEG 80%
+    // Input asli TIDAK PERNAH ditimpa; hasil ditulis ke file .part lalu di-rename.
     let output = Command::new("sips")
         .args([
             "-Z",
@@ -281,42 +275,34 @@ fn get_preview(path: String, app: AppHandle, is_prefetch: Option<bool>) -> Resul
             "80",
             path.as_str(),
             "--out",
-            out_path.to_str().unwrap(),
         ])
+        .arg(&tmp)
         .output()
         .map_err(|e| format!("Gagal menjalankan sips: {}", e))?;
 
     if !output.status.success() {
+        let _ = fs::remove_file(&tmp);
         return Err(format!(
             "sips gagal convert: {}",
             String::from_utf8_lossy(&output.stderr)
         ));
     }
+    fs::rename(&tmp, &thumb).map_err(|e| e.to_string())?;
 
-    let bytes: Vec<u8> = fs::read(&out_path).map_err(|e| e.to_string())?;
+    let mut index = index;
+    index.insert(
+        path.clone(),
+        cache::CacheEntry {
+            hash: cache::hash_path(&path),
+            size,
+            modified,
+            preview_version: PREVIEW_VERSION,
+            kind: "image".to_string(),
+        },
+    );
+    let _ = cache::save_index(&app, &index);
 
-    // --- Simpan ke disk cache + update index. Best-effort: kalau gagal,
-    // preview tetap dikembalikan seperti biasa (caching = optimisasi,
-    // bukan syarat fitur jalan). ---
-    if let Ok(thumb) = cache::thumb_path(&app, &path) {
-        if fs::write(&thumb, &bytes).is_ok() {
-            let mut index = index;
-            index.insert(
-                path.clone(),
-                cache::CacheEntry {
-                    hash: cache::hash_path(&path),
-                    size,
-                    modified,
-                    preview_version: PREVIEW_VERSION,
-                    kind: "image".to_string(),
-                },
-            );
-            let _ = cache::save_index(&app, &index);
-        }
-    }
-
-    let b64 = general_purpose::STANDARD.encode(bytes);
-    Ok(format!("data:image/jpeg;base64,{}", b64))
+    Ok(thumb.to_string_lossy().to_string())
 }
 
 // App GUI macOS tidak mewarisi PATH shell, jadi cari ffmpeg di lokasi umum.
