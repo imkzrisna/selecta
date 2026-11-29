@@ -56,6 +56,8 @@ const HISTORY_LIMIT = 5000;
 // Jendela decode: preview (ringan) lebih luas, file asli (berat) dibatasi.
 const DECODE_PREVIEW_WINDOW = 20;
 const DECODE_FULL_WINDOW = 3;
+// Foto yang baru diputuskan tetap di-decode supaya undo langsung tajam.
+const UNDO_DECODE_WINDOW = 6;
 // false = kartu tidak bisa di-swipe dengan kursor; hanya ← / → di keyboard.
 const DRAG_SWIPE_ENABLED = false as boolean;
 // Exit animation durations (320ms left / 460ms right) live in App.css as
@@ -649,6 +651,32 @@ function App() {
             fullFailed.current.add(p.path);
             bumpFull();
           });
+      }
+    });
+    history.current.slice(-UNDO_DECODE_WINDOW).forEach((h) => {
+      const p = h.photo;
+      if (p.kind !== "image") return;
+      const key = "f:" + p.path;
+      keep.add(key);
+      if (decodeHold.current.has(key)) return;
+      const url = frontFull.current.get(p.path);
+      const hold = (u: string) => {
+        const im = new Image();
+        im.src = u;
+        decodeHold.current.set(key, im);
+        im.decode().catch(() => {});
+      };
+      if (url) {
+        hold(url);
+      } else {
+        invoke<string>("get_screen_image", { path: p.path })
+          .then((full) => {
+            const u = convertFileSrc(full);
+            frontFull.current.set(p.path, u);
+            hold(u);
+            bumpFull();
+          })
+          .catch(() => {});
       }
     });
     for (const k of Array.from(decodeHold.current.keys())) {
