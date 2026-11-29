@@ -55,7 +55,7 @@ const STACK_DEPTH = 2; // hanya 1 sheet yang tampil membelakangi current
 const HISTORY_LIMIT = 5000;
 // Jendela decode: preview (ringan) lebih luas, file asli (berat) dibatasi.
 const DECODE_PREVIEW_WINDOW = 20;
-const DECODE_FULL_WINDOW = 10;
+const DECODE_FULL_WINDOW = 3;
 // false = kartu tidak bisa di-swipe dengan kursor; hanya ← / → di keyboard.
 const DRAG_SWIPE_ENABLED = false as boolean;
 // Exit animation durations (320ms left / 460ms right) live in App.css as
