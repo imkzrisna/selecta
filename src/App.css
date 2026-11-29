@@ -4540,3 +4540,23 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   border-color: var(--selected);
   color: var(--selected);
 }
+
+/* Kartu depan menunggu file asli: spinner di tengah, lalu fade-in singkat. */
+.front-wait {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-height: 160px;
+}
+.preview-img.is-fade-in {
+  animation: front-fade-in 120ms ease-out;
+}
+@keyframes front-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .preview-img.is-fade-in { animation: none; }
+}

@@ -568,6 +568,8 @@ function App() {
 
   // Kartu depan memakai file ASLI (tanpa kompresi); preview kecil hanya cadangan.
   const frontFull = useRef<Map<string, string>>(new Map());
+  const fullFailed = useRef<Set<string>>(new Set());
+  const waitedFull = useRef<Set<string>>(new Set());
   const [, bumpFull] = useReducer((n: number) => n + 1, 0);
   useEffect(() => {
     if (stage !== "sorting") return;
@@ -592,7 +594,11 @@ function App() {
             if (!cancelled) bumpFull();
           });
       })
-      .catch((e) => console.warn("Gagal memuat file asli:", e));
+      .catch((e) => {
+        console.warn("Gagal memuat file asli:", e);
+        fullFailed.current.add(cur.path);
+        if (!cancelled) bumpFull();
+      });
     return () => {
       cancelled = true;
     };
@@ -639,7 +645,10 @@ function App() {
                 bumpFull();
               });
           })
-          .catch(() => {});
+          .catch(() => {
+            fullFailed.current.add(p.path);
+            bumpFull();
+          });
       }
     });
     for (const k of Array.from(decodeHold.current.keys())) {
@@ -2039,6 +2048,17 @@ function App() {
   const swipeProgress = Math.max(-1, Math.min(1, dragX / SWIPE_THRESHOLD));
   const rotation = swipeProgress * 8;
   const isExiting = exitDir !== null;
+  const frontPath = current?.path ?? "";
+  const frontSrc =
+    current && current.kind === "image"
+      ? (frontFull.current.get(frontPath) ??
+        (fullFailed.current.has(frontPath)
+          ? (previewCache.current.get(frontPath) ?? previewSrc)
+          : undefined))
+      : undefined;
+  if (current && current.kind === "image" && !frontSrc)
+    waitedFull.current.add(frontPath);
+  const frontWaited = waitedFull.current.has(frontPath);
   const percentDone = totalLoaded
     ? Math.round(((frameNumber - 1) / totalLoaded) * 100)
     : 0;
@@ -2485,15 +2505,15 @@ function App() {
                               File tetap bisa dipilih dan diekspor
                             </span>
                           </div>
+                        ) : !frontSrc ? (
+                          <div className="front-wait">
+                            <DelayedSpinner size="28" stroke="3" speed="0.9" color="#52525b" />
+                          </div>
                         ) : (
                           <img
-                            src={
-                              frontFull.current.get(current?.path ?? "") ??
-                              previewCache.current.get(current?.path ?? "") ??
-                              previewSrc
-                            }
+                            src={frontSrc}
                             alt={current?.name}
-                            className="preview-img"
+                            className={"preview-img" + (frontWaited ? " is-fade-in" : "")}
                             draggable={false}
                             onLoad={(e) => {
                               const img = e.currentTarget;
