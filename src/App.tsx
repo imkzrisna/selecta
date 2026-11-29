@@ -58,6 +58,11 @@ const DECODE_PREVIEW_WINDOW = 20;
 const DECODE_FULL_WINDOW = 3;
 // Foto yang baru diputuskan tetap di-decode supaya undo langsung tajam.
 const UNDO_DECODE_WINDOW = 6;
+// Undo: gerbang ketukan sama dengan left arrow (120ms). Ditahan = burst
+// dengan ritme tetap yang tidak terlalu cepat.
+const UNDO_TAP_GATE_MS = 120;
+const UNDO_HELD_GATE_MS = 240;
+const UNDO_HELD_MS = 300;
 // false = kartu tidak bisa di-swipe dengan kursor; hanya ← / → di keyboard.
 const DRAG_SWIPE_ENABLED = false as boolean;
 // Exit animation durations (320ms left / 460ms right) live in App.css as
@@ -170,6 +175,7 @@ function App() {
   const burstStreak = useRef(0);
   const lastUndoAt = useRef(0);
   const undoStreak = useRef(0);
+  const undoHeld = useRef(false);
   const burstCommitRef = useRef<
     (dir: "left" | "right", ms: number, fast: boolean) => boolean
   >(() => false);
@@ -863,16 +869,22 @@ function App() {
         nowU - lastUndoAt.current < 450 ? undoStreak.current + 1 : 0;
       lastUndoAt.current = nowU;
       const baseMs = kind === "from-tray" ? UNDO_TRAY_MS : UNDO_BACK_MS;
-      const ms = Math.max(
-        110,
-        Math.round(baseMs * Math.pow(0.82, undoStreak.current)),
-      );
+      const held = undoHeld.current;
+      const ms = held
+        ? UNDO_HELD_MS
+        : Math.max(
+            180,
+            Math.round(baseMs * Math.pow(0.82, undoStreak.current)),
+          );
       setUndoAnim({ path: photo.path, kind, x, y, ms });
       // Kunci swipe selama kartu masih "masuk".
       exitInProgress.current = true;
-      window.setTimeout(() => {
-        exitInProgress.current = false;
-      }, ms);
+      window.setTimeout(
+        () => {
+          exitInProgress.current = false;
+        },
+        held ? UNDO_HELD_GATE_MS : UNDO_TAP_GATE_MS,
+      );
     },
     [],
   );
@@ -897,6 +909,7 @@ function App() {
   const handleUndo = useCallback(() => {
     const last = history.current[history.current.length - 1];
     if (!last || isProcessing || exitDir) return;
+    if (exitInProgress.current) return;
     // Buang tekanan burst yang masih menunggu supaya tidak menambah
     // keputusan baru setelah undo.
     pendingDirs.current = [];
@@ -920,6 +933,15 @@ function App() {
       ...prev.filter((p) => p.path !== last.photo.path),
     ]);
   }, [isProcessing, exitDir, startUndoAnim]);
+
+  useEffect(() => {
+    const up = (e: KeyboardEvent) => {
+      if (e.key === "Backspace" || e.key === "z" || e.key === "Z")
+        undoHeld.current = false;
+    };
+    window.addEventListener("keyup", up);
+    return () => window.removeEventListener("keyup", up);
+  }, []);
 
   // --- Keluarkan foto dari terpilih: kembali ke depan antrian ---
   const handleRemoveSelected = useCallback(
@@ -1380,9 +1402,11 @@ function App() {
         }
       } else if ((e.key === "z" || e.key === "Z") && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
+        undoHeld.current = e.repeat;
         handleUndo();
       } else if (e.key === "Backspace") {
         e.preventDefault();
+        undoHeld.current = e.repeat;
         handleUndo();
       } else if (e.key === "f" || e.key === "F") {
         e.preventDefault();
