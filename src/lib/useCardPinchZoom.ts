@@ -12,6 +12,7 @@ const IDENTITY: View = { scale: 1, tx: 0, ty: 0 };
 export function useCardPinchZoom(enabled: boolean, resetKey?: string) {
   const [el, setEl] = useState<HTMLElement | null>(null);
   const [zoomed, setZoomed] = useState(false);
+  const [percent, setPercent] = useState(100);
   const viewRef = useRef<View>({ ...IDENTITY });
   const baseRef = useRef({ w: 0, h: 0 });
   const rafRef = useRef<number | null>(null);
@@ -55,6 +56,7 @@ export function useCardPinchZoom(enabled: boolean, resetKey?: string) {
       }
       viewRef.current = next;
       setZoomed((z) => (z === next.scale > 1 ? z : next.scale > 1));
+      setPercent(Math.round(next.scale * 100));
       if (rafRef.current === null) rafRef.current = requestAnimationFrame(paint);
     },
     [el, paint],
@@ -65,6 +67,7 @@ export function useCardPinchZoom(enabled: boolean, resetKey?: string) {
   useEffect(() => {
     viewRef.current = { ...IDENTITY };
     setZoomed(false);
+    setPercent(100);
     paint();
   }, [resetKey, enabled, paint]);
 
@@ -109,5 +112,5 @@ export function useCardPinchZoom(enabled: boolean, resetKey?: string) {
     [],
   );
 
-  return { setEl, zoomed, reset };
+  return { setEl, zoomed, reset, percent };
 }

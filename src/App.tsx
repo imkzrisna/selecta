@@ -24,6 +24,7 @@ import ReviewScreen from "./components/screens/ReviewScreen";
 import SelectedTray from "./components/ui/SelectedTray";
 import { useCacheManager } from "./hooks/useCacheManager";
 import { TrayGlyph } from "./components/ui/Glyphs";
+import ZoomBadge from "./components/ui/ZoomBadge";
 import { ProgressRing } from "./components/ui/Dials";
 import { DelayedSpinner } from "./components/ui/DelayedSpinner";
 import type {
@@ -1953,6 +1954,7 @@ function App() {
 
   const viewerOverlays = (
     <>
+      <ZoomBadge percent={pinch.percent} />
       {fullViewPhoto && (
         <div
           className="photo-lightbox"
