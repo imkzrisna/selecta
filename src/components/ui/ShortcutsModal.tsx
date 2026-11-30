@@ -71,7 +71,7 @@ export default function ShortcutsModal({ onClose }: { onClose: () => void }) {
                   <kbd>Pinch</kbd> <span>Dua jari melebar di trackpad untuk zoom foto (sorting dan Review)</span>
                 </div>
                 <div className="shortcuts-row">
-                  <kbd>Klik</kbd> <span>Saat zoom: kembali normal. Saat normal: buka tampilan besar</span>
+                  <kbd>Klik</kbd> <span>Saat zoom: kembali normal. Di sorting, klik membuka tampilan besar; di Review, klik dua kali</span>
                 </div>
                 <div className="shortcuts-row">
                   <kbd>Backspace</kbd> <span>Undo aksi terakhir</span>

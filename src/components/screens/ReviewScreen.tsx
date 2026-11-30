@@ -58,6 +58,7 @@ export default function ReviewScreen(props: Props) {
     const all = reviewAll;
     const approvedCount = all.length - list.length;
     const prevIdx = useRef(reviewIndex);
+    const resetAt = useRef(0);
     const winStart = useRef(0);
     const dirRef = useRef<"next" | "prev" | "">("");
     if (prevIdx.current !== reviewIndex) {
@@ -224,9 +225,12 @@ export default function ReviewScreen(props: Props) {
                       }}
                       onClick={() => {
                         if (pinchZoomed) {
+                          resetAt.current = performance.now();
                           pinchReset();
-                          return;
                         }
+                      }}
+                      onDoubleClick={() => {
+                        if (performance.now() - resetAt.current < 500) return;
                         if (exitInProgress.current) return;
                         if (cur.kind === "pdf" || cur.kind === "video")
                           setFullViewPhoto(cur);
@@ -402,7 +406,7 @@ export default function ReviewScreen(props: Props) {
           </div>
           <p className="hint mono">
             <kbd>←</kbd> <kbd>→</kbd> navigasi · <kbd>↑</kbd> acc ·{" "}
-            <kbd>↓</kbd> keluarkan · <kbd>⌘Z</kbd> kembalikan · pinch / klik zoom · <kbd>Esc</kbd> kembali
+            <kbd>↓</kbd> keluarkan · <kbd>⌘Z</kbd> kembalikan · pinch zoom · klik 2x buka · <kbd>Esc</kbd> kembali
           </p>
         </div>
       </div>
