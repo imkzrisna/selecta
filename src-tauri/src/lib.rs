@@ -258,7 +258,11 @@ fn get_preview(path: String, app: AppHandle, is_prefetch: Option<bool>) -> Resul
     // Semua ekstensi (termasuk JPG) lewat sips: resize + kompresi ke JPG.
     // Input asli TIDAK PERNAH ditimpa -- sips selalu menulis ke --out (file temp).
     let thumb = cache::thumb_path(&app, &path)?;
-    let tmp = thumb.with_extension("part.jpg");
+    let uniq = std::time::SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let tmp = thumb.with_extension(format!("{}.part.jpg", uniq));
 
     // -Z 2048          -> sisi terpanjang max 2048px
     // -s formatOptions -> JPEG 80%

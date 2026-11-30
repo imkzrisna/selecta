@@ -58,6 +58,8 @@ const DECODE_PREVIEW_WINDOW = 20;
 const DECODE_FULL_WINDOW = 3;
 // Foto yang baru diputuskan tetap di-decode supaya undo langsung tajam.
 const UNDO_DECODE_WINDOW = 6;
+// Jumlah foto pertama yang harus siap sebelum masuk sorting.
+const READY_COUNT = 30;
 // Undo: gerbang ketukan sama dengan left arrow (120ms). Ditahan = burst
 // dengan ritme tetap yang tidak terlalu cepat.
 const UNDO_TAP_GATE_MS = 120;
@@ -353,38 +355,70 @@ function App() {
     (
       photos: PhotoEntry[],
       onProgress?: (done: number, total: number) => void,
+      opts?: { priority: PhotoEntry[]; readyCount: number; onReady: () => void },
     ): Promise<void> => {
       const myGeneration = ++prefetchGeneration.current;
-      const targets = photos.filter(
-        (p) =>
-          p.kind === "image" &&
-          !previewCache.current.has(p.path) &&
-          !failedPreviews.current.has(p.path),
-      );
-      targets.sort(
-        (a, b) =>
-          (fileSizes.current.get(b.path) ?? 0) -
-          (fileSizes.current.get(a.path) ?? 0),
-      );
+      const isTodo = (p: PhotoEntry) =>
+        p.kind === "image" &&
+        !previewCache.current.has(p.path) &&
+        !failedPreviews.current.has(p.path);
+      const bySize = (a: PhotoEntry, b: PhotoEntry) =>
+        (fileSizes.current.get(b.path) ?? 0) -
+        (fileSizes.current.get(a.path) ?? 0);
       const weightOf = (p: PhotoEntry) =>
         Math.max(1, fileSizes.current.get(p.path) ?? 1);
-      const totalW = targets.reduce((n, p) => n + weightOf(p), 0);
-      let doneW = 0;
-      const total = targets.length;
-      onProgress?.(0, totalW);
 
-      if (total === 0) {
-        return Promise.resolve();
-      }
+      // Mode cepat: N foto pertama di antrean dulu, sisanya terbesar dulu.
+      const head = opts
+        ? opts.priority.filter(isTodo).slice(0, opts.readyCount)
+        : [];
+      const headSet = new Set(head.map((p) => p.path));
+      const rest = photos
+        .filter((p) => isTodo(p) && !headSet.has(p.path))
+        .sort(bySize);
+      const targets = [...head, ...rest];
+
+      const counted = opts ? head : targets;
+      const unit = (p: PhotoEntry) => (opts ? 1 : weightOf(p));
+      const totalW = counted.reduce((n, p) => n + unit(p), 0);
+      let doneW = 0;
+      let headLeft = head.length;
+      let readyFired = false;
+      const fireReady = () => {
+        if (opts && !readyFired) {
+          readyFired = true;
+          opts.onReady();
+        }
+      };
+      onProgress?.(0, totalW);
+      if (headLeft === 0) fireReady();
+
+      const total = targets.length;
+      if (total === 0) return Promise.resolve();
 
       return new Promise((resolve) => {
         let cursor = 0;
         let settled = 0;
-        const finishOne = (photo: PhotoEntry) => {
+        let sinceBump = 0;
+        // Setelah masuk sorting, render ulang dibatasi supaya kartu tidak patah.
+        const bump = () => {
+          if (!readyFired) forceCacheRerender();
+          else if (++sinceBump % 10 === 0) forceCacheRerender();
+        };
+        const finishOne = (photo: PhotoEntry, idx: number) => {
           settled += 1;
-          doneW += weightOf(photo);
-          onProgress?.(doneW, totalW);
-          if (settled >= total) resolve();
+          if (!opts || idx < head.length) {
+            doneW += unit(photo);
+            onProgress?.(doneW, totalW);
+          }
+          if (opts && idx < head.length) {
+            headLeft -= 1;
+            if (headLeft === 0) fireReady();
+          }
+          if (settled >= total) {
+            forceCacheRerender();
+            resolve();
+          }
         };
 
         const runNext = () => {
@@ -393,27 +427,24 @@ function App() {
             return;
           }
           if (cursor >= targets.length) return;
-          const photo = targets[cursor++];
-          invoke<string>("get_preview", { path: photo.path }).then((p) => convertFileSrc(p))
-            .then((dataUrl) => {
+          const idx = cursor++;
+          const photo = targets[idx];
+          invoke<string>("get_preview", { path: photo.path })
+            .then((p) => convertFileSrc(p))
+            .then((url) => {
               if (myGeneration !== prefetchGeneration.current) return;
-              cacheSet(
-                previewCache.current,
-                photo.path,
-                dataUrl,
-                targets.length + 10,
-              );
-              forceCacheRerender();
+              cacheSet(previewCache.current, photo.path, url, targets.length + 10);
+              bump();
             })
             .catch((e) => {
               if (myGeneration !== prefetchGeneration.current) return;
               console.warn(`[PREFETCH-ALL] Gagal: ${photo.name}:`, e);
               failedPreviews.current.add(photo.path);
-              forceCacheRerender();
+              bump();
             })
             .finally(() => {
               if (myGeneration !== prefetchGeneration.current) return;
-              finishOne(photo);
+              finishOne(photo, idx);
               runNext();
             });
         };
@@ -533,9 +564,17 @@ function App() {
       setSelectedCount(startSelected.length);
       setStage("preparing");
       setPrepareProgress({ done: 0, total: 0 });
-      await prefetchAllImages(photos, (done, total) => {
-        setPrepareProgress({ done, total });
+      let gen = 0;
+      await new Promise<void>((resolve) => {
+        void prefetchAllImages(
+          photos,
+          (done, total) => setPrepareProgress({ done, total }),
+          { priority: startQueue, readyCount: READY_COUNT, onReady: resolve },
+        );
+        gen = prefetchGeneration.current;
       });
+      // Pengguna sudah reset/pindah folder saat menunggu: jangan masuk sorting.
+      if (gen !== prefetchGeneration.current) return;
       // Thumbnail PDF/video untuk semua file (antre satu per satu).
       const docs = startQueue.filter(
         (p) => p.kind === "pdf" || p.kind === "video",
