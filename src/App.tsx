@@ -1496,6 +1496,18 @@ function App() {
       pushToast("ACC semua foto dulu sebelum ekspor.");
       return;
     }
+    const n = reviewAll.length;
+    const msg =
+      exportMode === "zip"
+        ? `Kemas ${n} file menjadi ZIP di:\n${destFolder}\n\nSetelah ZIP jadi, file asli dihapus dari folder sumber. Kamu masih bisa mengembalikannya lewat "Kembalikan ekspor".`
+        : `Pindahkan ${n} file ke:\n${destFolder}\n\nFile asli dipindah dari folder sumber. Kamu masih bisa mengembalikannya lewat "Kembalikan ekspor".`;
+    const yes = await ask(msg, {
+      title: "Konfirmasi ekspor",
+      kind: "warning",
+      okLabel: "Ekspor",
+      cancelLabel: "Batal",
+    });
+    if (!yes) return;
     setIsProcessing(true);
     try {
       const items = reviewAll.map((p) => {
