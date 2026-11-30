@@ -538,6 +538,7 @@ fn export_files(
     let output: String;
     let mut moves: Vec<(String, String)> = Vec::new();
     let mut zip_out: Option<String> = None;
+    let mut mtimes: Vec<u64> = Vec::new();
 
     if mode == "zip" {
         let base = match zip_name.as_deref().map(str::trim) {
@@ -568,6 +569,13 @@ fn export_files(
                 Ok(()) => {
                     ok += 1;
                     zipped.push(it.path.clone());
+                    let secs = fs::metadata(&it.path)
+                        .ok()
+                        .and_then(|m| m.modified().ok())
+                        .and_then(|m| m.duration_since(UNIX_EPOCH).ok())
+                        .map(|d| d.as_secs())
+                        .unwrap_or(0);
+                    mtimes.push(secs);
                     moves.push((it.path.clone(), it.name.clone()));
                 }
                 Err(e) => failed.push(format!("{}: {}", it.name, e)),
@@ -603,6 +611,7 @@ fn export_files(
             "mode": mode,
             "zip": zip_out,
             "moves": moves,
+            "mtimes": mtimes,
         });
         let _ = write_export_log(&app, &log.to_string());
     }
@@ -644,6 +653,10 @@ fn undo_last_export(app: AppHandle) -> Result<UndoResult, String> {
         })
         .unwrap_or_default();
     let zip_path = v["zip"].as_str().map(|s| s.to_string());
+    let mtimes: Vec<u64> = v["mtimes"]
+        .as_array()
+        .map(|a| a.iter().map(|x| x.as_u64().unwrap_or(0)).collect())
+        .unwrap_or_default();
     let mut restored = 0usize;
     let mut failed: Vec<String> = Vec::new();
 
@@ -664,6 +677,13 @@ fn undo_last_export(app: AppHandle) -> Result<UndoResult, String> {
                         let out = dest_for(orig);
                         let mut f = fs::File::create(&out).map_err(|e| e.to_string())?;
                         std::io::copy(&mut entry, &mut f).map_err(|e| e.to_string())?;
+                        if let Some(&secs) = mtimes.get(i) {
+                            if secs > 0 {
+                                let _ = f.set_modified(
+                                    UNIX_EPOCH + std::time::Duration::from_secs(secs),
+                                );
+                            }
+                        }
                         Ok(())
                     })();
                     match res {
