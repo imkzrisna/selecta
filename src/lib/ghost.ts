@@ -3,7 +3,7 @@ export function flyGhost(
   card: HTMLElement,
   box: HTMLElement,
   opts: {
-    dir: "left" | "right" | "down" | "up" | "nav-next" | "nav-prev";
+    dir: "left" | "right" | "down" | "up" | "nav-next" | "nav-prev" | "undo";
     ms: number;
     fast: boolean;
     zIndex: number;
@@ -18,7 +18,7 @@ export function flyGhost(
   ghost.style.zIndex = String(zIndex);
   ghost.style.setProperty("--start-x", "0px");
   ghost.style.setProperty("--start-rot", "0deg");
-  if (dir === "nav-next" || dir === "nav-prev") {
+  if (dir === "nav-next" || dir === "nav-prev" || dir === "undo") {
     // Mulai dari pose kartu saat ini (bisa masih setengah jalan masuk saat tap cepat).
     const cs = getComputedStyle(card);
     ghost.style.setProperty(

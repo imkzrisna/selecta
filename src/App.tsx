@@ -953,6 +953,20 @@ function App() {
     // Buang tekanan burst yang masih menunggu supaya tidak menambah
     // keputusan baru setelah undo.
     pendingDirs.current = [];
+    // Undo beruntun: kartu depan yang masih bergerak diterbangkan sebagai ghost,
+    // supaya animasinya tidak terpotong oleh kartu undo berikutnya.
+    if (performance.now() - lastUndoAt.current < 450) {
+      const card = cardRef.current;
+      const box = card?.parentElement;
+      if (card && box) {
+        flyGhost(card, box, {
+          dir: "undo",
+          ms: 260,
+          fast: false,
+          zIndex: STACK_DEPTH + 2,
+        });
+      }
+    }
     history.current = history.current.slice(0, -1);
     setCanUndo(history.current.length > 0);
     setUndoFlash(true);
