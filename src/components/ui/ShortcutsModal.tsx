@@ -28,8 +28,7 @@ export default function ShortcutsModal({ onClose }: { onClose: () => void }) {
                 </p>
                 <p className="tutorial-desc">
                   <kbd>&larr;</kbd> melewati file (kembali ke belakang antrian),
-                  <kbd>&rarr;</kbd> memilihnya (masuk ke Selected dan dipindah
-                  ke folder tujuan).
+                  <kbd>&rarr;</kbd> memilihnya (masuk ke Selected; file baru dipindah saat Ekspor).
                 </p>
               </div>
               <div className="shortcuts-group">
@@ -63,7 +62,43 @@ export default function ShortcutsModal({ onClose }: { onClose: () => void }) {
                   <kbd>Enter</kbd> <span>Konfirmasi</span>
                 </div>
                 <div className="shortcuts-row">
-                  <kbd>⌘/Ctrl</kbd>+<kbd>Z</kbd> <span>Undo aksi terakhir</span>
+                  <kbd>⌘/Ctrl</kbd>+<kbd>Z</kbd> <span>Undo aksi terakhir (tahan untuk beruntun)</span>
+                </div>
+              </div>
+              <div className="shortcuts-group">
+                <div className="shortcuts-group-title">Zoom & Tampilan</div>
+                <div className="shortcuts-row">
+                  <kbd>Pinch</kbd> <span>Dua jari melebar di trackpad untuk zoom foto (sorting dan Review)</span>
+                </div>
+                <div className="shortcuts-row">
+                  <kbd>Klik</kbd> <span>Saat zoom: kembali normal. Saat normal: buka tampilan besar</span>
+                </div>
+                <div className="shortcuts-row">
+                  <kbd>Backspace</kbd> <span>Undo aksi terakhir</span>
+                </div>
+                <div className="shortcuts-row">
+                  <kbd>F</kbd> <span>Layar penuh</span>
+                </div>
+                <div className="shortcuts-row">
+                  <kbd>?</kbd> <span>Buka panduan ini</span>
+                </div>
+              </div>
+              <div className="shortcuts-group">
+                <div className="shortcuts-group-title">Layar Review</div>
+                <div className="shortcuts-row">
+                  <kbd>←</kbd>/<kbd>→</kbd> <span>Foto sebelumnya / berikutnya</span>
+                </div>
+                <div className="shortcuts-row">
+                  <kbd>↑</kbd> <span>ACC foto</span>
+                </div>
+                <div className="shortcuts-row">
+                  <kbd>↓</kbd> <span>Keluarkan dari terpilih</span>
+                </div>
+                <div className="shortcuts-row">
+                  <kbd>⌘/Ctrl</kbd>+<kbd>Z</kbd> <span>Kembalikan ACC / pengeluaran terakhir</span>
+                </div>
+                <div className="shortcuts-row">
+                  <kbd>Esc</kbd> <span>Kembali ke sorting</span>
                 </div>
               </div>
               <div className="shortcuts-group">
