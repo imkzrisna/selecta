@@ -193,6 +193,14 @@ fn trim_thumbs_inner(app: &AppHandle, max_bytes: u64) -> Result<TrimReport, Stri
         if p.extension().and_then(|x| x.to_str()) != Some("jpg") {
             continue;
         }
+        if p
+            .file_name()
+            .and_then(|n| n.to_str())
+            .map(|n| n.contains(".part."))
+            .unwrap_or(false)
+        {
+            continue;
+        }
         if let Ok(m) = e.metadata() {
             if !m.is_file() {
                 continue;
@@ -223,6 +231,7 @@ fn trim_thumbs_inner(app: &AppHandle, max_bytes: u64) -> Result<TrimReport, Stri
             }
         }
         // Buang entri index yang thumbnail-nya sudah hilang.
+        let _g = INDEX_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let mut index = load_index(app);
         let before = index.len();
         index.retain(|k, _| thumb_path(app, k).map(|t| t.exists()).unwrap_or(false));
