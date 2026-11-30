@@ -112,8 +112,10 @@ function App() {
   // Sumber resolusi penuh untuk mode besar (menggantikan preview 2048px).
   const [scrolledPath, setScrolledPath] = useState<string | null>(null);
   const [zoomFullSrc, setZoomFullSrc] = useState("");
+  const [zoomFailed, setZoomFailed] = useState(false);
   useEffect(() => {
     setZoomFullSrc("");
+    setZoomFailed(false);
     if (!zoomPhoto) return;
     let cancelled = false;
     invoke<string>("get_full_image", { path: zoomPhoto.path })
@@ -127,7 +129,10 @@ function App() {
         };
         img.src = url;
       })
-      .catch((e) => console.warn("Gagal memuat resolusi penuh:", e));
+      .catch((e) => {
+        console.warn("Gagal memuat resolusi penuh:", e);
+        if (!cancelled) setZoomFailed(true);
+      });
     return () => {
       cancelled = true;
     };
@@ -1658,7 +1663,11 @@ function App() {
             if (!cancelled) bumpFull();
           });
       })
-      .catch((e) => console.warn("Gagal memuat file asli:", e));
+      .catch((e) => {
+        console.warn("Gagal memuat file asli:", e);
+        fullFailed.current.add(c.path);
+        if (!cancelled) bumpFull();
+      });
     return () => {
       cancelled = true;
     };
@@ -2035,7 +2044,10 @@ function App() {
         <ImageZoomViewer
           src={
             zoomFullSrc ||
-            (previewCache.current.get(zoomPhoto.path) ?? previewSrc)
+            frontFull.current.get(zoomPhoto.path) ||
+            (zoomFailed
+              ? (previewCache.current.get(zoomPhoto.path) ?? previewSrc)
+              : "")
           }
           name={zoomPhoto.name}
           onClose={() => setZoomPhoto(null)}
@@ -2089,6 +2101,7 @@ function App() {
         reviewBox={reviewBox}
         previewCache={previewCache}
         frontFull={frontFull}
+        fullFailed={fullFailed}
         setReviewCardEl={setReviewCardEl}
         reviewUndoAnim={reviewUndoAnim}
         scrolledPath={scrolledPath}

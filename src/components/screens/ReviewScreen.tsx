@@ -4,6 +4,7 @@ import { useFitUpscale } from "../../lib/useFitUpscale";
 import PdfViewer from "../media/PdfViewer";
 import VideoViewer from "../media/VideoViewer";
 import BackThumb from "../media/BackThumb";
+import { DelayedSpinner } from "../ui/DelayedSpinner";
 import {
   seededOffset,
   backCardStyle,
@@ -31,6 +32,7 @@ type Props = {
   reviewBox: { w: number; h: number } | null;
   previewCache: MutableRefObject<Map<string, string>>;
   frontFull: MutableRefObject<Map<string, string>>;
+  fullFailed: MutableRefObject<Set<string>>;
   setReviewCardEl: Dispatch<SetStateAction<HTMLDivElement | null>>;
   reviewUndoAnim: { path: string; kind: "from-back" | "from-tray" | "from-below" | "from-above" | "nav-next" | "nav-prev" } | null;
   scrolledPath: string | null;
@@ -47,7 +49,7 @@ export default function ReviewScreen(props: Props) {
   const {
     ToastStack, reviewPending, reviewAll, stackAspectRatios, setStackAspectRatios,
     setStage, isProcessing, reviewIndex, onJumpTo, reviewUndoCount, reviewUndoFlyRef, reviewPressRef,
-    burst, reviewBox, previewCache, frontFull, setReviewCardEl, reviewUndoAnim,
+    burst, reviewBox, previewCache, frontFull, fullFailed, setReviewCardEl, reviewUndoAnim,
     scrolledPath, setScrolledPath, exitInProgress, setFullViewPhoto, setZoomPhoto,
     pinchRef, pinchZoomed, pinchReset,
   } = props;
@@ -191,7 +193,9 @@ export default function ReviewScreen(props: Props) {
                 const rot = -3 + seededOffset(cur.path, 1).rotate * 0.5;
                 const src =
                   frontFull.current.get(cur.path) ??
-                  previewCache.current.get(cur.path);
+                  (fullFailed.current.has(cur.path)
+                    ? previewCache.current.get(cur.path)
+                    : undefined);
                 return (
                   <div
                     key={cur.path}
@@ -263,10 +267,12 @@ export default function ReviewScreen(props: Props) {
                             }
                           }}
                         />
-                      ) : (
+                      ) : fullFailed.current.has(cur.path) ? (
                         <span className="mono photo-lightbox-fallback">
                           Preview tidak tersedia
                         </span>
+                      ) : (
+                        <DelayedSpinner size="28" stroke="3" speed="0.9" color="#52525b" />
                       )}
                     </div>
                     {lk && scrolledPath !== cur.path && (

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { DelayedSpinner } from "../ui/DelayedSpinner";
 
 type Props = {
   src: string;
@@ -300,7 +301,12 @@ export default function ImageZoomViewer({ src, name, onClose }: Props) {
         }}
         onDragStart={(e) => e.preventDefault()}
       >
-        <img
+        {!src && (
+          <div className="zoom-wait">
+            <DelayedSpinner size="28" stroke="3" speed="0.9" color="#52525b" />
+          </div>
+        )}
+        {src && <img
           ref={imgRef}
           src={src}
           alt={name}
@@ -308,7 +314,7 @@ export default function ImageZoomViewer({ src, name, onClose }: Props) {
           draggable={false}
           onLoad={fitBase}
           style={{ transform: "translate3d(0,0,0)", transition: "none" }}
-        />
+        />}
       </div>
 
       <button type="button" className="zoom-close" onClick={onClose} aria-label="Tutup">

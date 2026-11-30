@@ -4649,3 +4649,11 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
   .preview-card.exit-undo { animation: none; opacity: 0; }
 }
+
+.zoom-wait {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
