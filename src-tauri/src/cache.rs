@@ -62,7 +62,20 @@ pub fn load_index(app: &AppHandle) -> CacheIndex {
 pub fn save_index(app: &AppHandle, index: &CacheIndex) -> Result<(), String> {
     let path = index_path(app)?;
     let json = serde_json::to_string_pretty(index).map_err(|e| e.to_string())?;
-    fs::write(path, json).map_err(|e| e.to_string())
+    // Tulis atomik: file sementara lalu rename, supaya tidak rusak kalau app tertutup.
+    let tmp = path.with_extension("json.tmp");
+    fs::write(&tmp, json).map_err(|e| e.to_string())?;
+    fs::rename(&tmp, &path).map_err(|e| e.to_string())
+}
+
+static INDEX_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// Tambah/ganti satu entry dengan aman saat banyak preview selesai bersamaan.
+pub fn upsert_index(app: &AppHandle, key: String, entry: CacheEntry) -> Result<(), String> {
+    let _g = INDEX_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut index = load_index(app);
+    index.insert(key, entry);
+    save_index(app, &index)
 }
 
 /// Hash deterministik dari path absolut file — dipakai sebagai nama file

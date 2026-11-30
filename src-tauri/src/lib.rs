@@ -293,8 +293,8 @@ fn get_preview(path: String, app: AppHandle, is_prefetch: Option<bool>) -> Resul
     }
     fs::rename(&tmp, &thumb).map_err(|e| e.to_string())?;
 
-    let mut index = index;
-    index.insert(
+    let _ = cache::upsert_index(
+        &app,
         path.clone(),
         cache::CacheEntry {
             hash: cache::hash_path(&path),
@@ -304,7 +304,6 @@ fn get_preview(path: String, app: AppHandle, is_prefetch: Option<bool>) -> Resul
             kind: "image".to_string(),
         },
     );
-    let _ = cache::save_index(&app, &index);
 
     Ok(thumb.to_string_lossy().to_string())
 }
