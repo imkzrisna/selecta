@@ -3,6 +3,7 @@ import type { Dispatch, MutableRefObject, ReactNode, SetStateAction } from "reac
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import BackThumb from "../media/BackThumb";
 import { FolderGlyph } from "../ui/Glyphs";
+import { DelayedSpinner } from "../ui/DelayedSpinner";
 import { splitName, cleanBase, seededOffset, backCardStyle, shapeRatio, longKindOf } from "../../lib/utils";
 import { useFitUpscale } from "../../lib/useFitUpscale";
 import {
@@ -68,6 +69,7 @@ export default function ExportScreen({
   const [enter, setEnter] = useState<{ path: string; kind: "nav-next" | "nav-prev" } | null>(null);
   const [, bumpFull] = useState(0);
   const frontFull = useRef<Map<string, string>>(new Map());
+  const fullFailed = useRef<Set<string>>(new Set());
 
   const gate = useRef(false);
   const pend = useRef<Dir[]>([]);
@@ -107,9 +109,16 @@ export default function ExportScreen({
           frontFull.current.set(c.path, url);
           if (!cancelled) bumpFull((v) => v + 1);
         };
+        img.onerror = () => {
+          fullFailed.current.add(c.path);
+          if (!cancelled) bumpFull((v) => v + 1);
+        };
         img.src = url;
       })
-      .catch(() => {});
+      .catch(() => {
+        fullFailed.current.add(c.path);
+        if (!cancelled) bumpFull((v) => v + 1);
+      });
     return () => {
       cancelled = true;
     };
@@ -290,7 +299,10 @@ export default function ExportScreen({
                   (cur.kind === "pdf" ? 0.707 : cur.kind === "video" ? 16 / 9 : undefined);
                 const src =
                   cur.kind === "image"
-                    ? (frontFull.current.get(cur.path) ?? previewCache.current.get(cur.path))
+                    ? (frontFull.current.get(cur.path) ??
+                        (fullFailed.current.has(cur.path)
+                          ? previewCache.current.get(cur.path)
+                          : undefined))
                     : undefined;
                 return (
                   <div
@@ -326,7 +338,11 @@ export default function ExportScreen({
                           }}
                         />
                       ) : (
-                        <span className="xp-kind">Preview tidak tersedia</span>
+                        fullFailed.current.has(cur.path) ? (
+                          <span className="xp-kind">Preview tidak tersedia</span>
+                        ) : (
+                          <DelayedSpinner size="28" stroke="3" speed="0.9" color="#52525b" />
+                        )
                       )}
                     </div>
                   </div>
