@@ -2610,7 +2610,6 @@ function App() {
             </button>
           )}
 
-          {current && <p className="filename mono">{current.name}</p>}
 
           {current && (
             <div className="decision-bar">
