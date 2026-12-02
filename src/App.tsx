@@ -1312,26 +1312,11 @@ function App() {
     (dir: "left" | "right", repeat: boolean) => {
       const now = performance.now();
       const last = dir === "left" ? lastLeftAt : lastRightAt;
-      // Burst hanya saat tombol ditahan; tap cepat tetap animasi penuh.
-      if (repeat) return; // tanpa burst: tahan tombol tidak mengulang
-      const isBurst = false;
+      // Tahan tombol tidak mengulang; tap cepat tetap animasi penuh.
+      if (repeat) return;
       last.current = now;
-      if (repeat) heldRepeat.current = true;
-      if (exitInProgress.current) {
-        if (isBurst && pendingDirs.current.length < MAX_PENDING_BURST) {
-          pendingDirs.current.push(dir);
-          // Masuk mode burst lebih awal agar gerbang berikutnya cepat.
-          burstRef.current = true;
-          setBurst(true);
-          if (burstTimer.current) window.clearTimeout(burstTimer.current);
-          burstTimer.current = window.setTimeout(() => {
-            burstRef.current = false;
-            setBurst(false);
-          }, BURST_IDLE_MS);
-        }
-        return;
-      }
-      triggerExit(dir, 0, 0, isBurst);
+      if (exitInProgress.current) return;
+      triggerExit(dir, 0, 0, false);
     },
     [triggerExit],
   );
