@@ -25,6 +25,7 @@ import SelectedTray from "./components/ui/SelectedTray";
 import { useCacheManager } from "./hooks/useCacheManager";
 import { TrayGlyph } from "./components/ui/Glyphs";
 import ZoomBadge from "./components/ui/ZoomBadge";
+import InfoPanel from "./components/ui/InfoPanel";
 import { ProgressRing } from "./components/ui/Dials";
 import { DelayedSpinner } from "./components/ui/DelayedSpinner";
 import type {
@@ -231,6 +232,7 @@ function App() {
   // Modal referensi lengkap semua keyboard shortcut, dibuka lewat tombol "?"
   // atau tombol keyboard "?" itu sendiri.
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [infoOpen, setInfoOpen] = useState(false);
   // Rasio lebar/tinggi asli media yang sedang tampil — dipakai supaya
   // bingkai foto (preview-photo-inner) dan kotak patokan (compare-reference-box)
   // "memeluk" bentuk asli media (persegi panjang lebar untuk PDF/foto
@@ -1362,6 +1364,12 @@ function App() {
       } else if (e.key === "f" || e.key === "F") {
         e.preventDefault();
         toggleImmersive();
+      } else if (e.key === "Escape" && infoOpen) {
+        e.preventDefault();
+        setInfoOpen(false);
+      } else if ((e.key === "i" || e.key === "I") && !cmdOrCtrl) {
+        e.preventDefault();
+        setInfoOpen((v) => !v);
       } else if (e.key === "Escape" && immersive) {
         e.preventDefault();
         toggleImmersive();
@@ -1387,6 +1395,7 @@ function App() {
     visibleQueue,
     exitDir,
     shortcutsOpen,
+    infoOpen,
     zoomPhoto,
     fullViewPhoto,
   ]);
@@ -2668,6 +2677,8 @@ function App() {
       {shortcutsOpen && (
         <ShortcutsModal onClose={() => setShortcutsOpen(false)} />
       )}
+
+      {infoOpen && visibleQueue[0] && <InfoPanel photo={visibleQueue[0]} />}
 
       {viewerOverlays}
 

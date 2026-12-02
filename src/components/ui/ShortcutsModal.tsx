@@ -82,6 +82,9 @@ export default function ShortcutsModal({ onClose }: { onClose: () => void }) {
                 <div className="shortcuts-row">
                   <kbd>?</kbd> <span>Buka panduan ini</span>
                 </div>
+                <div className="shortcuts-row">
+                  <kbd>I</kbd> <span>Info foto (ukuran, resolusi, tanggal)</span>
+                </div>
               </div>
               <div className="shortcuts-group">
                 <div className="shortcuts-group-title">Layar Review</div>

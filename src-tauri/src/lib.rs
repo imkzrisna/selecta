@@ -770,6 +770,51 @@ fn get_full_image(path: String, app: AppHandle) -> Result<String, String> {
     Ok(out.to_string_lossy().to_string())
 }
 
+#[derive(Serialize)]
+struct FileInfo {
+    size: u64,
+    modified: u64,
+    width: Option<u64>,
+    height: Option<u64>,
+}
+
+// Info singkat satu file: ukuran, tanggal ubah, dan resolusi (gambar saja).
+#[tauri::command]
+fn get_file_info(path: String) -> Result<FileInfo, String> {
+    let meta = fs::metadata(&path).map_err(|e| e.to_string())?;
+    let modified = meta
+        .modified()
+        .ok()
+        .and_then(|m| m.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let ext = Path::new(&path)
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_lowercase();
+    let mut width = None;
+    let mut height = None;
+    if kind_for_ext(&ext) == Some("image") {
+        if let Ok(out) = Command::new("sips")
+            .args(["-g", "pixelWidth", "-g", "pixelHeight"])
+            .arg(&path)
+            .output()
+        {
+            let text = String::from_utf8_lossy(&out.stdout);
+            let read = |key: &str| -> Option<u64> {
+                text.lines()
+                    .find(|l| l.trim_start().starts_with(key))
+                    .and_then(|l| l.split(':').nth(1))
+                    .and_then(|v| v.trim().parse::<u64>().ok())
+            };
+            width = read("pixelWidth");
+            height = read("pixelHeight");
+        }
+    }
+    Ok(FileInfo { size: meta.len(), modified, width, height })
+}
+
 // Pangkas cache thumbnail ke batas ukuran (LRU). Berjalan di thread terpisah.
 #[tauri::command]
 async fn trim_cache(max_bytes: u64, app: AppHandle) -> Result<cache::TrimReport, String> {
@@ -834,7 +879,8 @@ pub fn run() {
             get_full_image,
             get_screen_image,
             get_cache_size,
-            trim_cache
+            trim_cache,
+            get_file_info
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

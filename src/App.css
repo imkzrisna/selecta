@@ -4657,3 +4657,33 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   width: 100%;
   height: 100%;
 }
+
+/* Panel info foto (tombol I) */
+.info-panel {
+  position: fixed;
+  top: 76px;
+  right: 24px;
+  min-width: 220px;
+  max-width: 320px;
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
+  font-size: 11px;
+  color: var(--muted);
+  z-index: 60;
+  pointer-events: none;
+}
+.info-panel .info-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 2px 0;
+}
+.info-panel .info-name {
+  color: var(--ink);
+  font-weight: 600;
+  word-break: break-all;
+  margin-bottom: 4px;
+}
