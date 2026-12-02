@@ -608,7 +608,6 @@ function App() {
   // Kartu depan memakai file ASLI (tanpa kompresi); preview kecil hanya cadangan.
   const frontFull = useRef<Map<string, string>>(new Map());
   const fullFailed = useRef<Set<string>>(new Set());
-  const waitedFull = useRef<Set<string>>(new Set());
   const [, bumpFull] = useReducer((n: number) => n + 1, 0);
   useEffect(() => {
     if (stage !== "sorting") return;
@@ -2082,13 +2081,10 @@ function App() {
   const frontSrc =
     current && current.kind === "image"
       ? (frontFull.current.get(frontPath) ??
-        (fullFailed.current.has(frontPath)
-          ? (previewCache.current.get(frontPath) ?? previewSrc)
-          : undefined))
+        previewCache.current.get(frontPath) ??
+        (fullFailed.current.has(frontPath) ? previewSrc : undefined))
       : undefined;
-  if (current && current.kind === "image" && !frontSrc)
-    waitedFull.current.add(frontPath);
-  const frontWaited = waitedFull.current.has(frontPath);
+  const frontWaited = false;
   const percentDone = totalLoaded
     ? Math.round(((frameNumber - 1) / totalLoaded) * 100)
     : 0;
