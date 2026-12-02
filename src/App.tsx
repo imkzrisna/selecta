@@ -16,6 +16,7 @@ import { useCardPinchZoom } from "./lib/useCardPinchZoom";
 import { useFitUpscale } from "./lib/useFitUpscale";
 import ShortcutsModal from "./components/ui/ShortcutsModal";
 import SortingTopBar from "./components/ui/SortingTopBar";
+import SortingControls from "./components/ui/SortingControls";
 import ExportScreen from "./components/screens/ExportScreen";
 import SetupScreen from "./components/screens/SetupScreen";
 import PreparingScreen from "./components/screens/PreparingScreen";
@@ -2567,52 +2568,15 @@ function App() {
             </div>
           </div>
 
-          {immersive && (
-            <button
-              className="immersive-exit"
-              onClick={toggleImmersive}
-              title="Keluar layar penuh (Esc)"
-            >
-              Esc — keluar layar penuh
-            </button>
-          )}
-
-
-          {current && (
-            <div className="decision-bar">
-              <button
-                type="button"
-                className="decision-btn is-skip"
-                onClick={() => pressDir("left", false)}
-                disabled={isExiting || isProcessing}
-                title="Lewati (←)"
-              >
-                <span aria-hidden="true">←</span> Lewati
-              </button>
-              <button
-                type="button"
-                className="decision-btn is-pick"
-                onClick={() => pressDir("right", false)}
-                disabled={isExiting || isProcessing}
-                title="Pilih (→)"
-              >
-                Pilih <span aria-hidden="true">→</span>
-              </button>
-            </div>
-          )}
-
-          {current && (current.kind === "pdf" || current.kind === "video") && (
-            <div className="controls">
-              <button
-                type="button"
-                className="ghost-btn"
-                onClick={() => setFullViewPhoto(current)}
-                disabled={isExiting}
-              >
-                {current.kind === "pdf" ? "Lihat PDF" : "Putar Video"}
-              </button>
-            </div>
-          )}
+          <SortingControls
+            current={current}
+            immersive={immersive}
+            isExiting={isExiting}
+            isProcessing={isProcessing}
+            onToggleImmersive={toggleImmersive}
+            onPress={(dir) => pressDir(dir, false)}
+            onOpenFull={setFullViewPhoto}
+          />
         </div>
 
         <aside className="side-panel">
