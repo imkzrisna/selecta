@@ -14,6 +14,8 @@ export function flyGhost(
   const ghost = card.cloneNode(true) as HTMLDivElement;
   ghost.className = `preview-card exit-${dir}${fast ? " is-burst" : ""} is-ghost`;
   ghost.style.pointerEvents = "none";
+  // Salinan tidak boleh memutar ulang fade-in gambar (menyebabkan kedip).
+  ghost.querySelectorAll(".is-fade-in").forEach((el) => el.classList.remove("is-fade-in"));
   ghost.style.transform = "";
   ghost.style.zIndex = String(zIndex);
   ghost.style.setProperty("--start-x", "0px");
