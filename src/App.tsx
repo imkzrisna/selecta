@@ -50,7 +50,6 @@ import VideoViewer from "./components/media/VideoViewer";
 import ImageZoomViewer from "./components/media/ImageZoomViewer";
 import BackThumb, { prefetchThumb } from "./components/media/BackThumb";
 
-const SWIPE_THRESHOLD = 110;
 const STACK_DEPTH = 2; // hanya 1 sheet yang tampil membelakangi current
 const HISTORY_LIMIT = 5000;
 // Jendela decode: preview (ringan) lebih luas, file asli (berat) dibatasi.
@@ -147,18 +146,12 @@ function App() {
   const [exportOutput, setExportOutput] = useState("");
 
   // drag state (not React state, to avoid re-render thrash while dragging)
-  const [dragX, setDragX] = useState(0);
-  const [isSettling, setIsSettling] = useState(false);
-  const dragging = useRef(false);
   const cardRef = useRef<HTMLDivElement>(null);
-  const dragMoved = useRef(false);
 
   // exit animation: which direction the top print is currently leaving in.
   // "left"  -> not decided yet, slides back into the waiting pile
   // "right" -> selected, lifts off toward the tray
   const [exitDir, setExitDir] = useState<ExitDirection>(null);
-  const [exitStartX, setExitStartX] = useState(0);
-  const [exitStartRot, setExitStartRot] = useState(0);
   // Guard SINKRON (bukan cuma state) — dicek & di-set SEBELUM setExitDir
   // dipanggil. State React (`exitDir`) baru "terlihat" oleh closure lain
   // setelah re-render, jadi kalau drag/keyboard trigger kedua datang
@@ -1079,8 +1072,6 @@ function App() {
   const runExit = useCallback(
     (
       direction: "left" | "right",
-      startX = 0,
-      startRot = 0,
       durationMs?: number,
     ) => {
       exitInProgress.current = true;
@@ -1089,7 +1080,6 @@ function App() {
       // Foto lewat keyboard (tekan tunggal / burst): kartu terbang sebagai
       // ghost, keputusan langsung dicatat, kartu berikutnya langsung naik.
       if (
-        (durationMs || startX === 0) &&
         burstCommitRef.current(
           direction,
           durationMs ?? NORMAL_EXIT_MS[direction],
@@ -1121,17 +1111,13 @@ function App() {
         const w = card.offsetWidth;
         const h = card.offsetHeight;
         // Pusat kartu tanpa translasi drag; transform-origin kartu 80% 80%.
-        const cx = c.left + c.width / 2 - startX;
+        const cx = c.left + c.width / 2;
         const cy = c.top + c.height / 2;
         const x = tr.left + tr.width / 2 - cx - 0.3 * w * (1 - FINAL_S);
         const y = tr.top + tr.height / 2 - cy - 0.3 * h * (1 - FINAL_S);
         card.style.setProperty("--exit-x", `${x}px`);
         card.style.setProperty("--exit-y", `${y}px`);
       }
-      dragging.current = false;
-      setIsSettling(false);
-      setExitStartX(startX);
-      setExitStartRot(startRot);
       setExitDir(direction);
       const failsafeMs = (durationMs ?? NORMAL_EXIT_MS[direction]) + 280;
       // Failsafe: if the CSS animationend event never fires for any reason
@@ -1151,7 +1137,7 @@ function App() {
   // perubahan urutan/logic pengecekan sama sekali, hanya dipindah ke
   // sini karena eksekusi animasinya sekarang di runExit.
   const triggerExit = useCallback(
-    (direction: "left" | "right", startX = 0, startRot = 0, fast = false) => {
+    (direction: "left" | "right", fast = false) => {
       // loadingPreview: jangan biarkan user swipe kartu yang gambarnya
       // sendiri belum selesai dimuat (baik via tombol maupun keyboard) —
       // mencegah kebingungan "kartu hilang" karena foto belum sempat
@@ -1183,7 +1169,7 @@ function App() {
       } else {
         burstStreak.current = 0;
       }
-      runExit(direction, startX, startRot, ms);
+      runExit(direction, ms);
     },
     [queue.length, isProcessing, exitDir, loadingPreview, runExit],
   );
@@ -1196,9 +1182,6 @@ function App() {
     const finishedDirection = exitDir;
     const photo = visibleQueue[0];
     setExitDir(null);
-    setDragX(0);
-    setExitStartX(0);
-    setExitStartRot(0);
     if (!photo) return;
     if (finishedDirection === "left") {
       handleReject(photo);
@@ -1278,7 +1261,7 @@ function App() {
         return;
       }
       if (exitInProgress.current) return;
-      triggerExit(pendingDirs.current[0], 0, 0, true);
+      triggerExit(pendingDirs.current[0], true);
       if (exitInProgress.current) {
         pendingDirs.current.shift();
         drainTries.current = 0;
@@ -1301,7 +1284,7 @@ function App() {
       if (repeat) return;
       last.current = now;
       if (exitInProgress.current) return;
-      triggerExit(dir, 0, 0, false);
+      triggerExit(dir, false);
     },
     [triggerExit],
   );
@@ -1837,7 +1820,6 @@ function App() {
     setTotalLoaded(0);
     setSelectedCount(0);
     setPreviewSrc("");
-    setDragX(0);
     setExitDir(null);
     history.current = [];
     setCanUndo(false);
@@ -2086,8 +2068,6 @@ function App() {
     ? -3 + seededOffset(current.path, 1).rotate * 0.5
     : -3;
   const frameNumber = totalLoaded - queue.length + 1;
-  const swipeProgress = Math.max(-1, Math.min(1, dragX / SWIPE_THRESHOLD));
-  const rotation = swipeProgress * 8;
   const isExiting = exitDir !== null;
   const frontPath = current?.path ?? "";
   const frontSrc =
@@ -2401,7 +2381,6 @@ function App() {
                       ref={cardRef}
                       className={
                         "preview-card" +
-                        (isSettling ? " settling" : "") +
                         (exitDir === "left" ? " exit-left" : "") +
                         (exitDir === "right" ? " exit-right" : "") +
                         (burst ? " is-burst" : "") +
@@ -2415,12 +2394,9 @@ function App() {
                       style={
                         isExiting
                           ? ({
-                              "--start-x": `${exitStartX}px`,
-                              "--start-rot": `${exitStartRot}deg`,
                               zIndex: STACK_DEPTH + 1,
                             } as React.CSSProperties)
                           : {
-                              transform: `translateX(${dragX}px) rotate(${rotation}deg)`,
                               ["--enter-rot" as string]: `${enterRot}deg`,
                               ["--undo-x" as string]:
                                 undoAnim?.x !== undefined
@@ -2488,7 +2464,6 @@ function App() {
                           } else if (
                             current &&
                             current.kind === "image" &&
-                            !dragMoved.current &&
                             !exitInProgress.current
                           ) {
                             setZoomPhoto(current);
