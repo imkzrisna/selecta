@@ -51,7 +51,6 @@ import ImageZoomViewer from "./components/media/ImageZoomViewer";
 import BackThumb, { prefetchThumb } from "./components/media/BackThumb";
 
 const SWIPE_THRESHOLD = 110;
-const VELOCITY_THRESHOLD = 0.55; // px/ms — a fast flick clears even under the distance threshold
 const STACK_DEPTH = 2; // hanya 1 sheet yang tampil membelakangi current
 const HISTORY_LIMIT = 5000;
 // Jendela decode: preview (ringan) lebih luas, file asli (berat) dibatasi.
@@ -66,8 +65,6 @@ const READY_COUNT = 30;
 const UNDO_TAP_GATE_MS = 120;
 const UNDO_HELD_GATE_MS = 240;
 const UNDO_HELD_MS = 300;
-// false = kartu tidak bisa di-swipe dengan kursor; hanya ← / → di keyboard.
-const DRAG_SWIPE_ENABLED = false as boolean;
 // Exit animation durations (320ms left / 460ms right) live in App.css as
 // `.preview-card.exit-left` / `.exit-right` — keep them in sync if changed.
 
@@ -153,13 +150,7 @@ function App() {
   const [dragX, setDragX] = useState(0);
   const [isSettling, setIsSettling] = useState(false);
   const dragging = useRef(false);
-  const dragStartX = useRef(0);
-  const dragStartT = useRef(0);
-  const lastMoveX = useRef(0);
-  const lastMoveT = useRef(0);
-  const pointerId = useRef<number | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
-  const rafId = useRef<number | null>(null);
   const dragMoved = useRef(false);
 
   // exit animation: which direction the top print is currently leaving in.
@@ -1072,12 +1063,6 @@ function App() {
     };
   }, [trayOpen, viewingPhoto]);
 
-  // --- Snap back to center when a drag didn't cross the threshold ---
-  const settleTo = useCallback((x: number) => {
-    setIsSettling(true);
-    setDragX(x);
-  }, []);
-
   // Ref jembatan supaya triggerExit bisa panggil handleExitAnimationEnd
   // walau fungsi itu baru didefinisikan setelah triggerExit di bawah ini.
   const handleExitAnimationEndRef = useRef<() => void>(() => {});
@@ -1339,67 +1324,6 @@ function App() {
     window.addEventListener("keyup", up);
     return () => window.removeEventListener("keyup", up);
   }, []);
-
-  // --- Drag-to-swipe on the preview card, with velocity tracking so a
-  // quick flick clears the card even if it didn't travel far. ---
-  const onPointerDown = (e: React.PointerEvent) => {
-    // Skip/pilih hanya lewat keyboard (← / →): drag dengan kursor dinonaktifkan.
-    if (DRAG_SWIPE_ENABLED) void e;
-    if (!DRAG_SWIPE_ENABLED) return;
-    if (queue.length === 0 || isProcessing || exitDir) return;
-    dragging.current = true;
-    dragMoved.current = false;
-    dragStartX.current = e.clientX;
-    dragStartT.current = performance.now();
-    lastMoveX.current = e.clientX;
-    lastMoveT.current = dragStartT.current;
-    setIsSettling(false);
-    (e.target as Element).setPointerCapture?.(e.pointerId);
-    pointerId.current = e.pointerId;
-  };
-
-  const onPointerMove = (e: React.PointerEvent) => {
-    if (!dragging.current) return;
-    const x = e.clientX - dragStartX.current;
-    if (Math.abs(x) > 5) dragMoved.current = true;
-    lastMoveX.current = e.clientX;
-    lastMoveT.current = performance.now();
-
-    if (rafId.current) return;
-    rafId.current = requestAnimationFrame(() => {
-      rafId.current = null;
-      if (cardRef.current) {
-        const rot = Math.max(-1, Math.min(1, x / SWIPE_THRESHOLD)) * 8;
-        cardRef.current.style.transform = `translateX(${x}px) rotate(${rot}deg)`;
-      }
-      setDragX(x);
-    });
-  };
-
-  const endDrag = () => {
-    if (rafId.current) {
-      cancelAnimationFrame(rafId.current);
-      rafId.current = null;
-    }
-    if (!dragging.current) return;
-    dragging.current = false;
-
-    const dt = Math.max(1, performance.now() - lastMoveT.current + 1);
-    const velocity = (lastMoveX.current - dragStartX.current) / dt;
-    const clears =
-      Math.abs(dragX) > SWIPE_THRESHOLD ||
-      Math.abs(velocity) > VELOCITY_THRESHOLD;
-
-    if (clears && dragX > 0) {
-      const rotation = Math.max(-1, Math.min(1, dragX / SWIPE_THRESHOLD)) * 8;
-      triggerExit("right", dragX, rotation);
-    } else if (clears && dragX < 0) {
-      const rotation = Math.max(-1, Math.min(1, dragX / SWIPE_THRESHOLD)) * 8;
-      triggerExit("left", dragX, rotation);
-    } else {
-      settleTo(0);
-    }
-  };
 
   // --- Keyboard listener ---
   useEffect(() => {
@@ -2340,10 +2264,6 @@ function App() {
 
               <div
                 className={`preview-box${isExiting ? " is-exiting" : ""}${burst ? " is-burst" : ""}${!isExiting && undoAnim?.kind === "from-back" ? " undo-back-active" : ""}`} style={{ ["--undo-ms" as string]: undoAnim?.ms ? `${undoAnim.ms}ms` : "420ms" } as React.CSSProperties}
-                onPointerDown={onPointerDown}
-                onPointerMove={onPointerMove}
-                onPointerUp={endDrag}
-                onPointerLeave={endDrag}
               >
                 {/* sheets waiting underneath — back to front so the top photo lands last.
                   Pakai visibleQueue supaya konsisten dengan filter jenis media aktif. */}
