@@ -929,8 +929,11 @@ function App() {
         ...prev.filter((p) => p.path !== photo.path),
       ]);
       recordHistory({ type: "select", photo });
-      setTrayBump(true);
-      window.setTimeout(() => setTrayBump(false), 260);
+      // Denyut tray saat kartu mendarat, bukan saat keputusan dicatat.
+      window.setTimeout(() => {
+        setTrayBump(true);
+        window.setTimeout(() => setTrayBump(false), 260);
+      }, 260);
     },
     [recordHistory],
   );
