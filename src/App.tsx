@@ -15,7 +15,7 @@ import { flyGhost } from "./lib/ghost";
 import { useCardPinchZoom } from "./lib/useCardPinchZoom";
 import { useFitUpscale } from "./lib/useFitUpscale";
 import ShortcutsModal from "./components/ui/ShortcutsModal";
-import FilterMenu from "./components/ui/FilterMenu";
+import SortingTopBar from "./components/ui/SortingTopBar";
 import ExportScreen from "./components/screens/ExportScreen";
 import SetupScreen from "./components/screens/SetupScreen";
 import PreparingScreen from "./components/screens/PreparingScreen";
@@ -26,7 +26,6 @@ import { useCacheManager } from "./hooks/useCacheManager";
 import { TrayGlyph } from "./components/ui/Glyphs";
 import ZoomBadge from "./components/ui/ZoomBadge";
 import InfoPanel from "./components/ui/InfoPanel";
-import { ProgressRing } from "./components/ui/Dials";
 import { DelayedSpinner } from "./components/ui/DelayedSpinner";
 import type {
   PhotoKind,
@@ -2107,54 +2106,22 @@ function App() {
         />
       </div>
 
-      <div className="top-bar">
-        <div className="top-bar-progress">
-          <ProgressRing progress={percentDone} size={30} strokeWidth={3} />
-          <span>
-            <span className="stat-value">{queue.length}</span> sisa
-          </span>
-        </div>
-        <span className="top-bar-mid">
-          <span className="stat-value">{selectedCount}</span> / {totalLoaded}{" "}
-          terpilih
-        </span>
-        <FilterMenu
-          value={mediaFilter}
-          onChange={setMediaFilter}
-          disabled={isProcessing || isExiting}
-          counts={{
-            all: queue.length,
-            image: queue.filter((p) => p.kind === "image").length,
-            pdf: queue.filter((p) => p.kind === "pdf").length,
-            video: queue.filter((p) => p.kind === "video").length,
-          }}
-        />
-        <div className="top-bar-actions">
-          <button
-            className={`ghost-btn${undoFlash ? " undo-flash" : ""}`}
-            onClick={handleUndo}
-            disabled={!canUndo || isProcessing || isExiting}
-            title="Batalkan keputusan terakhir (⌘Z)"
-          >
-            Batal
-          </button>
-          <button
-            className="ghost-btn"
-            onClick={toggleImmersive}
-            title="Layar penuh (F)"
-          >
-            Penuh
-          </button>
-          <button
-            className="ghost-btn help-btn"
-            onClick={() => setShortcutsOpen(true)}
-            title="Lihat semua shortcut keyboard"
-          >
-            ?
-          </button>
-          <button onClick={finishSorting}>Selesai</button>
-        </div>
-      </div>
+      <SortingTopBar
+        percentDone={percentDone}
+        queue={queue}
+        selectedCount={selectedCount}
+        totalLoaded={totalLoaded}
+        mediaFilter={mediaFilter}
+        setMediaFilter={setMediaFilter}
+        isProcessing={isProcessing}
+        isExiting={isExiting}
+        undoFlash={undoFlash}
+        canUndo={canUndo}
+        onUndo={handleUndo}
+        onToggleImmersive={toggleImmersive}
+        onOpenShortcuts={() => setShortcutsOpen(true)}
+        onFinish={finishSorting}
+      />
 
       <div className="sorting-layout">
         <div className="sorting-main">
