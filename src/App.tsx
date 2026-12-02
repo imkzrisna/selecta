@@ -17,6 +17,7 @@ import { useFitUpscale } from "./lib/useFitUpscale";
 import ShortcutsModal from "./components/ui/ShortcutsModal";
 import SortingTopBar from "./components/ui/SortingTopBar";
 import SortingControls from "./components/ui/SortingControls";
+import BackStack from "./components/ui/BackStack";
 import ExportScreen from "./components/screens/ExportScreen";
 import SetupScreen from "./components/screens/SetupScreen";
 import PreparingScreen from "./components/screens/PreparingScreen";
@@ -44,12 +45,11 @@ import {
   extOf,
   longKindOf,
   shapeRatio,
-  backCardStyle,
 } from "./lib/utils";
 import PdfViewer from "./components/media/PdfViewer";
 import VideoViewer from "./components/media/VideoViewer";
 import ImageZoomViewer from "./components/media/ImageZoomViewer";
-import BackThumb, { prefetchThumb } from "./components/media/BackThumb";
+import { prefetchThumb } from "./components/media/BackThumb";
 
 const STACK_DEPTH = 2; // hanya 1 sheet yang tampil membelakangi current
 const HISTORY_LIMIT = 5000;
@@ -2224,115 +2224,15 @@ function App() {
               >
                 {/* sheets waiting underneath — back to front so the top photo lands last.
                   Pakai visibleQueue supaya konsisten dengan filter jenis media aktif. */}
-                {visibleQueue
-                  .slice(1, STACK_DEPTH)
-                  .map((p, i) => {
-                    const depth = i + 1; // 1..STACK_DEPTH-1
-                    const { rotate: rotSeed } = seededOffset(p.path, depth);
-                    // Tampilkan thumbnail asli kalau sudah ter-cache (biasanya
-                    // sudah di-prefetch) dan jenisnya foto — supaya user bisa
-                    // sedikit "mengintip" foto berikutnya, bukan cuma kotak
-                    // polos. PDF/video/belum-di-cache tetap fallback polos
-                    // supaya tidak memicu loading tambahan untuk kartu belakang.
-                    const thumb =
-                      p.kind === "image"
-                        ? previewCache.current.get(p.path)
-                        : undefined;
-                    return (
-                      <div
-                        key={p.path}
-                        className="stack-sheet"
-                        style={{
-                          // inset TETAP/statis (sama seperti .preview-card, 3%)
-                          // — sengaja TIDAK dianimasikan lagi. inset itu properti
-                          // layout (setara top/right/bottom/left); mengubahnya
-                          // memicu reflow tiap frame, bukan murni composite di
-                          // GPU seperti transform/opacity/filter. Itu penyebab
-                          // animasi terasa kurang mulus sebelumnya. Efek "makin
-                          // kecil ke belakang" sekarang murni lewat scale() di
-                          // dalam transform, yang full GPU-accelerated.
-                          transform: `translate(${-(depth * 7)}%, ${-(depth * 7)}%) rotate(${-(depth * 3) + rotSeed * 0.5}deg) scale(${1 - depth * 0.05})`,
-                          transformOrigin: "80% 80%",
-                          zIndex: STACK_DEPTH - depth,
-                          opacity: 1 - depth * 0.14,
-                          ["--depth-blur" as string]: `${depth * 0.3}px`,
-                          ["--depth-shadow-y" as string]: `${2 + depth * 2}px`,
-                          ["--depth-shadow-blur" as string]: `${8 + depth * 4}px`,
-                        }}
-                        aria-hidden="true"
-                      >
-                        <div
-                          className="stack-sheet-inner"
-                          data-kind={p.kind}
-                          data-long={longKindOf(stackAspectRatios[p.path])}
-                          style={backCardStyle(
-                            stackAspectRatios[p.path],
-                            frontBox,
-                          )}
-                        >
-                          {p.kind !== "image" && (
-                            <BackThumb
-                              kind={p.kind}
-                              path={p.path}
-                              name={p.name}
-                              onRatio={(r) =>
-                                setStackAspectRatios((prev) =>
-                                  prev[p.path] === r
-                                    ? prev
-                                    : { ...prev, [p.path]: r },
-                                )
-                              }
-                            />
-                          )}
-                          {!thumb &&
-                            p.kind === "image" &&
-                            !failedPreviews.current.has(p.path) && (
-                              <l-tail-spin
-                                size="18"
-                                stroke="2.5"
-                                speed="0.9"
-                                color="#8c8b84"
-                              />
-                            )}
-                          {!thumb &&
-                            p.kind === "image" &&
-                            failedPreviews.current.has(p.path) && (
-                              <div className="stack-sheet-kind mono">
-                                <span className="stack-sheet-kind-label">
-                                  {extOf(p.name)}
-                                </span>
-                                <span className="stack-sheet-kind-name">
-                                  Tanpa preview
-                                </span>
-                              </div>
-                            )}
-                          {thumb && (
-                            <img
-                              src={thumb}
-                              alt=""
-                              className="stack-sheet-thumb is-loaded"
-                              draggable={false}
-                              onLoad={(e) => {
-                                const img = e.currentTarget;
-                                if (
-                                  img.naturalWidth &&
-                                  img.naturalHeight &&
-                                  !stackAspectRatios[p.path]
-                                ) {
-                                  setStackAspectRatios((prev) => ({
-                                    ...prev,
-                                    [p.path]:
-                                      img.naturalWidth / img.naturalHeight,
-                                  }));
-                                }
-                              }}
-                            />
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })
-                  .reverse()}
+                <BackStack
+                  visibleQueue={visibleQueue}
+                  stackDepth={STACK_DEPTH}
+                  previewCache={previewCache}
+                  failedPreviews={failedPreviews}
+                  stackAspectRatios={stackAspectRatios}
+                  setStackAspectRatios={setStackAspectRatios}
+                  frontBox={frontBox}
+                />
 
                 {loadingPreview && (
                   <div
