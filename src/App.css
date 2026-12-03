@@ -4752,3 +4752,57 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     font-size: 10px;
   }
 }
+
+/* ---- Setengah layar / jendela sempit ---- */
+@media (max-width: 760px) {
+  .sorting-screen:not(.immersive) {
+    padding: 12px 12px 10px;
+  }
+  .sorting-screen .top-bar {
+    flex-wrap: wrap;
+    row-gap: 8px;
+    margin-bottom: 8px;
+  }
+  .sorting-screen .top-bar-progress {
+    order: 1;
+  }
+  .sorting-screen .top-bar-actions {
+    order: 2;
+    margin-left: auto;
+  }
+  .sorting-screen .top-bar-mid {
+    display: none;
+  }
+  .sorting-screen .segmented {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+  }
+  .sorting-screen .top-bar-actions .ghost-btn,
+  .sorting-screen .top-bar-actions > button {
+    padding: 4px 8px;
+    font-size: 11px;
+  }
+  .sorting-screen:not(.immersive) .preview-box {
+    margin-top: 28px;
+  }
+  .sorting-screen .selected-tray {
+    top: auto;
+    bottom: 12px;
+    right: 12px;
+    transform: none;
+  }
+  .container.sorting-screen.immersive .preview-box {
+    margin-top: 96px;
+    height: calc(100vh - 96px - 88px);
+  }
+}
+
+@media (max-height: 640px) {
+  .sorting-screen:not(.immersive) .preview-box {
+    margin-top: 24px;
+  }
+  .sorting-screen .top-bar {
+    margin-bottom: 6px;
+  }
+}
