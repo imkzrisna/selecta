@@ -4734,3 +4734,21 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     gap: 2px;
   }
 }
+
+/* ---- Jendela dikecilkan: fokus ke foto ---- */
+@media (max-width: 1200px) {
+  .sorting-screen .side-panel {
+    display: none;
+  }
+  .sorting-screen .segmented-opt > span:not(.filter-ico):not(.segmented-count) {
+    display: none;
+  }
+  .sorting-screen .segmented-opt {
+    padding-left: 10px;
+    padding-right: 10px;
+    gap: 6px;
+  }
+  .sorting-screen .top-bar-mid {
+    font-size: 10px;
+  }
+}
