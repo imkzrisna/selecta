@@ -18,6 +18,7 @@ import ShortcutsModal from "./components/ui/ShortcutsModal";
 import SortingTopBar from "./components/ui/SortingTopBar";
 import SortingControls from "./components/ui/SortingControls";
 import BackStack from "./components/ui/BackStack";
+import FrontCard from "./components/ui/FrontCard";
 import ExportScreen from "./components/screens/ExportScreen";
 import SetupScreen from "./components/screens/SetupScreen";
 import PreparingScreen from "./components/screens/PreparingScreen";
@@ -42,7 +43,6 @@ import {
   cacheSet,
   splitName,
   cleanBase,
-  extOf,
   longKindOf,
   shapeRatio,
 } from "./lib/utils";
@@ -2252,195 +2252,37 @@ function App() {
                   (previewSrc ||
                     current?.kind === "pdf" ||
                     current?.kind === "video") && (
-                    <div
-                      key={current?.path}
-                      ref={cardRef}
-                      className={
-                        "preview-card" +
-                        (exitDir === "left" ? " exit-left" : "") +
-                        (exitDir === "right" ? " exit-right" : "") +
-                        (burst ? " is-burst" : "") +
-                        (!isExiting &&
-                        undoAnim &&
-                        current &&
-                        undoAnim.path === current.path
-                          ? ` undo-${undoAnim.kind}`
-                          : "")
-                      }
-                      style={
-                        isExiting
-                          ? ({
-                              zIndex: STACK_DEPTH + 1,
-                            } as React.CSSProperties)
-                          : {
-                              ["--enter-rot" as string]: `${enterRot}deg`,
-                              ["--undo-x" as string]:
-                                undoAnim?.x !== undefined
-                                  ? `${undoAnim.x}px`
-                                  : "120%",
-                              ["--undo-y" as string]:
-                                undoAnim?.y !== undefined
-                                  ? `${undoAnim.y}px`
-                                  : "0px",
-                              ["--undo-ms" as string]: undoAnim?.ms
-                                ? `${undoAnim.ms}ms`
-                                : "420ms",
-                              zIndex: STACK_DEPTH + 1,
-                            }
-                      }
-                      onAnimationEnd={(e) => {
-                        if (e.target !== e.currentTarget) return;
-                        handleExitAnimationEnd();
-                      }}
-                    >
-                      <div
-                        ref={pinch.setEl}
-                        className={
-                          "preview-photo-inner" +
-                          (pinch.zoomed ? " is-zoomed" : "") +
-                          (upscale ? " is-upscaled" : "") +
-                          (upscale && upscale.fit >= 4 ? " is-pixel" : "") +
-                          (longKind ? ` is-long-${longKind}` : "") +
-                          (current?.kind === "pdf" || current?.kind === "video"
-                            ? " is-clickable"
-                            : "") +
-                          (skipResizeAnim ||
-                          current?.kind === "pdf" ||
-                          current?.kind === "video"
-                            ? " no-resize-anim"
-                            : "")
-                        }
-                        style={
-                          shapedRatio
-                            ? {
-                                aspectRatio: `${shapedRatio}`,
-                                ...(upscale ? { width: upscale.w, height: upscale.h } : {}),
-                              }
-                            : undefined
-                        }
-                        onScroll={(e) => {
-                          if (!longKind || !current) return;
-                          const el = e.currentTarget;
-                          const moved =
-                            longKind === "tall" ? el.scrollTop : el.scrollLeft;
-                          if (moved > 24 && scrolledPath !== current.path) {
-                            setScrolledPath(current.path);
-                          }
-                        }}
-                        onClick={() => {
-                          if (pinch.zoomed) {
-                            pinch.reset();
-                            return;
-                          }
-                          if (
-                            current &&
-                            (current.kind === "pdf" || current.kind === "video")
-                          ) {
-                            setFullViewPhoto(current);
-                          } else if (
-                            current &&
-                            current.kind === "image" &&
-                            !exitInProgress.current
-                          ) {
-                            setZoomPhoto(current);
-                          }
-                        }}
-                      >
-                        {current?.kind === "pdf" ? (
-                          <PdfViewer
-                            path={current.path}
-                            compact
-                            onDimensionsChange={(r) => {
-                              setCurrentAspectRatio(r);
-                              if (current) {
-                                setStackAspectRatios((prev) =>
-                                  prev[current.path] === r
-                                    ? prev
-                                    : { ...prev, [current.path]: r },
-                                );
-                              }
-                            }}
-                          />
-                        ) : current?.kind === "video" ? (
-                          <VideoViewer
-                            path={current.path}
-                            compact
-                            onDimensionsChange={(r) => {
-                              setCurrentAspectRatio(r);
-                              if (current) {
-                                setStackAspectRatios((prev) =>
-                                  prev[current.path] === r
-                                    ? prev
-                                    : { ...prev, [current.path]: r },
-                                );
-                              }
-                            }}
-                          />
-                        ) : current &&
-                          failedPreviews.current.has(current.path) &&
-                          !frontFull.current.has(current.path) ? (
-                          <div className="nopreview-card mono">
-                            <span className="nopreview-ext">
-                              {extOf(current.name)}
-                            </span>
-                            <span className="nopreview-title">
-                              Preview tidak tersedia
-                            </span>
-                            <span className="nopreview-name">
-                              {current.name}
-                            </span>
-                            <span className="nopreview-hint">
-                              File tetap bisa dipilih dan diekspor
-                            </span>
-                          </div>
-                        ) : !frontSrc ? (
-                          <div className="front-wait">
-                            <DelayedSpinner size="28" stroke="3" speed="0.9" color="#52525b" />
-                          </div>
-                        ) : (
-                          <img
-                            src={frontSrc}
-                            alt={current?.name}
-                            className={"preview-img" + (frontWaited ? " is-fade-in" : "")}
-                            draggable={false}
-                            onLoad={(e) => {
-                              const img = e.currentTarget;
-                              if (img.naturalWidth && img.naturalHeight) {
-                                if (current) setFrontNat({ path: current.path, w: img.naturalWidth, h: img.naturalHeight });
-                                const newRatio =
-                                  img.naturalWidth / img.naturalHeight;
-                                setCurrentAspectRatio((prev) => {
-                                  const RESIZE_ANIM_THRESHOLD = 0.08;
-                                  const similar =
-                                    prev != null &&
-                                    Math.abs(newRatio - prev) / prev <
-                                      RESIZE_ANIM_THRESHOLD;
-                                  setSkipResizeAnim(similar);
-                                  return newRatio;
-                                });
-                              }
-                            }}
-                          />
-                        )}
-                      </div>
-                      {longKind && current && scrolledPath !== current.path && (
-                        <span
-                          className={`scroll-hint scroll-hint-${longKind} mono`}
-                          aria-hidden="true"
-                        >
-                          <span className="scroll-hint-arrow">
-                            {longKind === "tall" ? "↓" : "→"}
-                          </span>
-                          Gulir
-                        </span>
-                      )}
-                      {current && (
-                        <span className="frame-counter mono">
-                          {String(frameNumber).padStart(3, "0")} /{" "}
-                          {String(totalLoaded).padStart(3, "0")}
-                        </span>
-                      )}
-                    </div>
+                    <FrontCard
+                      current={current}
+                      cardRef={cardRef}
+                      exitDir={exitDir}
+                      isExiting={isExiting}
+                      burst={burst}
+                      undoAnim={undoAnim}
+                      stackDepth={STACK_DEPTH}
+                      enterRot={enterRot}
+                      onExitAnimationEnd={handleExitAnimationEnd}
+                      pinch={pinch}
+                      upscale={upscale}
+                      longKind={longKind}
+                      skipResizeAnim={skipResizeAnim}
+                      shapedRatio={shapedRatio}
+                      scrolledPath={scrolledPath}
+                      setScrolledPath={setScrolledPath}
+                      setFullViewPhoto={setFullViewPhoto}
+                      setZoomPhoto={setZoomPhoto}
+                      exitInProgress={exitInProgress}
+                      setCurrentAspectRatio={setCurrentAspectRatio}
+                      setStackAspectRatios={setStackAspectRatios}
+                      failedPreviews={failedPreviews}
+                      frontFull={frontFull}
+                      frontSrc={frontSrc}
+                      frontWaited={frontWaited}
+                      setFrontNat={setFrontNat}
+                      setSkipResizeAnim={setSkipResizeAnim}
+                      frameNumber={frameNumber}
+                      totalLoaded={totalLoaded}
+                    />
                   )}
 
                 {!loadingPreview && !previewSrc && queue.length === 0 && (
