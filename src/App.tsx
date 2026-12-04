@@ -60,6 +60,8 @@ const DECODE_FULL_WINDOW = 3;
 const UNDO_DECODE_WINDOW = 6;
 // Jumlah foto pertama yang harus siap sebelum masuk sorting.
 const READY_COUNT = 30;
+// Setelah masuk sorting, prefetch latar jalan pelan: 1 pekerja + jeda ini.
+const BG_GAP_MS = 250;
 // Undo: gerbang ketukan sama dengan left arrow (120ms). Ditahan = burst
 // dengan ritme tetap yang tidak terlalu cepat.
 const UNDO_TAP_GATE_MS = 120;
@@ -413,15 +415,22 @@ function App() {
           }
         };
 
-        const runNext = () => {
+        const runNext = (w: number) => {
           if (myGeneration !== prefetchGeneration.current) {
             resolve();
             return;
           }
+          // Setelah masuk sorting: hanya satu pekerja latar yang lanjut.
+          if (readyFired && w > 0) return;
           if (cursor >= targets.length) return;
+          // Jangan ganggu animasi kartu yang sedang berjalan.
+          if (readyFired && exitInProgress.current) {
+            window.setTimeout(() => runNext(w), 120);
+            return;
+          }
           const idx = cursor++;
           const photo = targets[idx];
-          invoke<string>("get_preview", { path: photo.path })
+          invoke<string>("get_preview", { path: photo.path, background: readyFired })
             .then((p) => convertFileSrc(p))
             .then((url) => {
               if (myGeneration !== prefetchGeneration.current) return;
@@ -437,11 +446,11 @@ function App() {
             .finally(() => {
               if (myGeneration !== prefetchGeneration.current) return;
               finishOne(photo, idx);
-              runNext();
+              window.setTimeout(() => runNext(w), readyFired ? BG_GAP_MS : 0);
             });
         };
 
-        for (let i = 0; i < PREFETCH_CONCURRENCY; i++) runNext();
+        for (let i = 0; i < PREFETCH_CONCURRENCY; i++) runNext(i);
       });
     },
     [],

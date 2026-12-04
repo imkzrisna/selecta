@@ -194,7 +194,7 @@ fn scan_media(folder: String, app: AppHandle) -> Result<Vec<MediaIndexEntry>, St
 //    mengembalikan error khusus supaya App.tsx skip stack-preview untuk
 //    keduanya dan biarkan komponen viewer masing-masing yang menangani.
 #[tauri::command]
-fn get_preview(path: String, app: AppHandle, is_prefetch: Option<bool>) -> Result<String, String> {
+fn get_preview(path: String, app: AppHandle, is_prefetch: Option<bool>, background: Option<bool>) -> Result<String, String> {
     // Kalau ini prefetch (bukan foto current), antre lewat semaphore.
     // Retry singkat dengan backoff kecil -- kalau tetap penuh, biarkan
     // request ini gagal-lembut supaya tidak numpuk; frontend akan
@@ -267,7 +267,15 @@ fn get_preview(path: String, app: AppHandle, is_prefetch: Option<bool>) -> Resul
     // -Z 2048          -> sisi terpanjang max 2048px
     // -s formatOptions -> JPEG 80%
     // Input asli TIDAK PERNAH ditimpa; hasil ditulis ke file .part lalu di-rename.
-    let output = Command::new("sips")
+    // Mode latar: prioritas CPU paling rendah supaya kartu yang sedang dilihat didahulukan.
+    let mut cmd = if background.unwrap_or(false) {
+        let mut c = Command::new("nice");
+        c.args(["-n", "19", "sips"]);
+        c
+    } else {
+        Command::new("sips")
+    };
+    let output = cmd
         .args([
             "-Z",
             "2048",
