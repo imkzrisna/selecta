@@ -62,7 +62,7 @@ const UNDO_DECODE_WINDOW = 6;
 const READY_COUNT = 20;
 // Foto disiapkan per batch. Batch berikutnya mulai saat sisa foto siap <= trigger.
 const BATCH_SIZE = 20;
-const BATCH_TRIGGER = 10;
+const BATCH_TRIGGER = 2;
 // Setelah masuk sorting, prefetch latar jalan pelan: 1 pekerja + jeda ini.
 const BG_GAP_MS = 250;
 // Undo: gerbang ketukan sama dengan left arrow (120ms). Ditahan = burst
@@ -750,7 +750,7 @@ function App() {
       .slice(first, first + BATCH_SIZE)
       .filter((p) => p.kind === "image" && !isReady(p) && !winInflight.current.has(p.path));
     // Sudah tertahan (<= 1 foto siap): kerjakan penuh. Selain itu pelan di latar.
-    const urgent = first <= 1;
+    const urgent = true;
     let cursor = 0;
     const worker = async () => {
       while (!cancelled && gen === prefetchGeneration.current) {
@@ -774,7 +774,7 @@ function App() {
         if (!urgent) await sleep(60);
       }
     };
-    for (let i = 0; i < (urgent ? 3 : 1); i++) void worker();
+    for (let i = 0; i < 4; i++) void worker();
     return () => {
       cancelled = true;
     };
