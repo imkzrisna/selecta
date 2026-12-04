@@ -59,9 +59,10 @@ const DECODE_FULL_WINDOW = 3;
 // Foto yang baru diputuskan tetap di-decode supaya undo langsung tajam.
 const UNDO_DECODE_WINDOW = 6;
 // Jumlah foto pertama yang harus siap sebelum masuk sorting.
-const READY_COUNT = 30;
-// Jumlah foto di depan antrean yang disiapkan terus-menerus.
-const AHEAD_WINDOW = 20;
+const READY_COUNT = 20;
+// Foto disiapkan per batch. Batch berikutnya mulai saat sisa foto siap <= trigger.
+const BATCH_SIZE = 20;
+const BATCH_TRIGGER = 10;
 // Setelah masuk sorting, prefetch latar jalan pelan: 1 pekerja + jeda ini.
 const BG_GAP_MS = 250;
 // Undo: gerbang ketukan sama dengan left arrow (120ms). Ditahan = burst
@@ -732,48 +733,53 @@ function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stage, visibleQueue[0]?.path, visibleQueue.length]);
 
-  // Jendela bergulir: siapkan ${AHEAD_WINDOW} foto di depan antrean, satu per satu.
+  // Batch: siapkan BATCH_SIZE foto berikutnya saat foto siap di depan menipis.
   const winInflight = useRef<Set<string>>(new Set());
   useEffect(() => {
     if (stage !== "sorting") return;
     let cancelled = false;
     const gen = prefetchGeneration.current;
     const sleep = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
-    (async () => {
-      const list = visibleQueue
-        .slice(0, AHEAD_WINDOW)
-        .filter(
-          (p) =>
-            p.kind === "image" &&
-            !previewCache.current.has(p.path) &&
-            !failedPreviews.current.has(p.path) &&
-            !winInflight.current.has(p.path),
-        );
-      for (const p of list) {
-        if (cancelled || gen !== prefetchGeneration.current) break;
-        while (exitInProgress.current && !cancelled) await sleep(80);
-        if (cancelled) break;
+    const isReady = (p: PhotoEntry) =>
+      p.kind !== "image" ||
+      previewCache.current.has(p.path) ||
+      failedPreviews.current.has(p.path);
+    const first = visibleQueue.findIndex((p) => !isReady(p));
+    if (first === -1 || first >= BATCH_TRIGGER) return;
+    const list = visibleQueue
+      .slice(first, first + BATCH_SIZE)
+      .filter((p) => p.kind === "image" && !isReady(p) && !winInflight.current.has(p.path));
+    // Sudah tertahan (<= 1 foto siap): kerjakan penuh. Selain itu pelan di latar.
+    const urgent = first <= 1;
+    let cursor = 0;
+    const worker = async () => {
+      while (!cancelled && gen === prefetchGeneration.current) {
+        if (cursor >= list.length) return;
+        const p = list[cursor++];
+        while (!urgent && exitInProgress.current && !cancelled) await sleep(80);
+        if (cancelled) return;
         winInflight.current.add(p.path);
         try {
           const f = await invoke<string>("get_preview", {
             path: p.path,
-            background: true,
+            background: !urgent,
           });
-          cacheSet(previewCache.current, p.path, convertFileSrc(f), 400);
+          cacheSet(previewCache.current, p.path, convertFileSrc(f), 600);
         } catch {
           failedPreviews.current.add(p.path);
         } finally {
           winInflight.current.delete(p.path);
         }
         forceCacheRerender();
-        await sleep(60);
+        if (!urgent) await sleep(60);
       }
-    })();
+    };
+    for (let i = 0; i < (urgent ? 3 : 1); i++) void worker();
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stage, visibleQueue[0]?.path]);
+  }, [stage, visibleQueue[0]?.path, visibleQueue.length]);
 
   // Pemanasan GPU: ghost tak terlihat sekali saat sorting dimulai.
   const warmed = useRef(false);
@@ -1209,6 +1215,15 @@ function App() {
         isProcessing ||
         exitDir ||
         loadingPreview
+      )
+        return;
+      // Foto berikutnya belum selesai diproses (ujung batch): tunggu.
+      const nxt = visibleQueue[1];
+      if (
+        nxt &&
+        nxt.kind === "image" &&
+        !previewCache.current.has(nxt.path) &&
+        !failedPreviews.current.has(nxt.path)
       )
         return;
       // Foto belum selesai disiapkan: belum boleh di-skip/pick.
@@ -2151,6 +2166,12 @@ function App() {
         (fullFailed.current.has(frontPath) ? previewSrc : undefined))
       : undefined;
   const frontWaited = false;
+  const nextPhoto = visibleQueue[1];
+  const nextNotReady =
+    !!nextPhoto &&
+    nextPhoto.kind === "image" &&
+    !previewCache.current.has(nextPhoto.path) &&
+    !failedPreviews.current.has(nextPhoto.path);
   const percentDone = totalLoaded
     ? Math.round(((frameNumber - 1) / totalLoaded) * 100)
     : 0;
@@ -2375,7 +2396,7 @@ function App() {
           <SortingControls
             current={current}
             immersive={immersive}
-            isExiting={isExiting}
+            isExiting={isExiting || nextNotReady}
             isProcessing={isProcessing}
             onToggleImmersive={toggleImmersive}
             onPress={(dir) => pressDir(dir, false)}
