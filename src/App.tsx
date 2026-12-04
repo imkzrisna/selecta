@@ -60,6 +60,8 @@ const DECODE_FULL_WINDOW = 3;
 const UNDO_DECODE_WINDOW = 6;
 // Jumlah foto pertama yang harus siap sebelum masuk sorting.
 const READY_COUNT = 30;
+// Jumlah foto di depan antrean yang disiapkan terus-menerus.
+const AHEAD_WINDOW = 20;
 // Setelah masuk sorting, prefetch latar jalan pelan: 1 pekerja + jeda ini.
 const BG_GAP_MS = 250;
 // Undo: gerbang ketukan sama dengan left arrow (120ms). Ditahan = burst
@@ -421,7 +423,7 @@ function App() {
             return;
           }
           // Setelah masuk sorting: hanya satu pekerja latar yang lanjut.
-          if (readyFired && w > 0) return;
+          if (readyFired) return;
           if (cursor >= targets.length) return;
           // Jangan ganggu animasi kartu yang sedang berjalan.
           if (readyFired && exitInProgress.current) {
@@ -729,6 +731,49 @@ function App() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stage, visibleQueue[0]?.path, visibleQueue.length]);
+
+  // Jendela bergulir: siapkan ${AHEAD_WINDOW} foto di depan antrean, satu per satu.
+  const winInflight = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (stage !== "sorting") return;
+    let cancelled = false;
+    const gen = prefetchGeneration.current;
+    const sleep = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
+    (async () => {
+      const list = visibleQueue
+        .slice(0, AHEAD_WINDOW)
+        .filter(
+          (p) =>
+            p.kind === "image" &&
+            !previewCache.current.has(p.path) &&
+            !failedPreviews.current.has(p.path) &&
+            !winInflight.current.has(p.path),
+        );
+      for (const p of list) {
+        if (cancelled || gen !== prefetchGeneration.current) break;
+        while (exitInProgress.current && !cancelled) await sleep(80);
+        if (cancelled) break;
+        winInflight.current.add(p.path);
+        try {
+          const f = await invoke<string>("get_preview", {
+            path: p.path,
+            background: true,
+          });
+          cacheSet(previewCache.current, p.path, convertFileSrc(f), 400);
+        } catch {
+          failedPreviews.current.add(p.path);
+        } finally {
+          winInflight.current.delete(p.path);
+        }
+        forceCacheRerender();
+        await sleep(60);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stage, visibleQueue[0]?.path]);
 
   // Pemanasan GPU: ghost tak terlihat sekali saat sorting dimulai.
   const warmed = useRef(false);
@@ -1166,6 +1211,15 @@ function App() {
         loadingPreview
       )
         return;
+      // Foto belum selesai disiapkan: belum boleh di-skip/pick.
+      const front = visibleQueue[0];
+      if (
+        front &&
+        front.kind === "image" &&
+        !frontFull.current.has(front.path) &&
+        !fullFailed.current.has(front.path)
+      )
+        return;
       if (fast) {
         burstRef.current = true;
         setBurst(true);
@@ -1184,7 +1238,7 @@ function App() {
       }
       runExit(direction, ms);
     },
-    [queue.length, isProcessing, exitDir, loadingPreview, runExit],
+    [queue.length, isProcessing, exitDir, loadingPreview, runExit, visibleQueue],
   );
 
   // --- Called once the CSS exit animation finishes: commit the real
