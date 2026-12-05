@@ -170,11 +170,13 @@ function App() {
   const exitActive = useRef(false);
   const lastLeftAt = useRef(0);
   // Spam saat terkunci di ujung batch: diabaikan sampai berhenti menekan.
-  const lockSpam = useRef(false);
+  // Waktu tekanan terakhir yang diblokir (0 = tidak ada). Selama < 800ms sejak itu, semua tekanan dibuang.
+  const blockedAt = useRef(0);
+  const readyNoticed = useRef(true);
+  const lastBlockToast = useRef(0);
   // Daftar foto yang harus selesai semua sebelum kunci ujung batch terbuka.
   const batchWait = useRef<string[] | null>(null);
   const isLockedRef = useRef<() => boolean>(() => false);
-  const lockLastPress = useRef(0);
   const lastRightAt = useRef(0);
   const burstStreak = useRef(0);
   const lastUndoAt = useRef(0);
@@ -766,6 +768,18 @@ function App() {
     );
   };
 
+  useEffect(() => {
+    if (stage !== "sorting") return;
+    const id = window.setInterval(() => {
+      if (blockedAt.current > 0 && !readyNoticed.current && !isLockedRef.current()) {
+        readyNoticed.current = true;
+        forceCacheRerender();
+        pushToast("Foto berikutnya sudah siap. Tekan lagi untuk lanjut");
+      }
+    }, 150);
+    return () => window.clearInterval(id);
+  }, [stage, pushToast]);
+
   // Batch: siapkan BATCH_SIZE foto berikutnya saat foto siap di depan menipis.
   const winInflight = useRef<Set<string>>(new Set());
   useEffect(() => {
@@ -1252,6 +1266,7 @@ function App() {
         return;
       // Ujung batch / foto belum siap: tekanan dibuang.
       if (isLockedRef.current()) return;
+      if (blockedAt.current > 0 && performance.now() - blockedAt.current < 800) return;
       if (fast) {
         burstRef.current = true;
         setBurst(true);
@@ -1382,23 +1397,27 @@ function App() {
       // Tahan tombol tidak mengulang; tap cepat tetap animasi penuh.
       const locked = isLockedRef.current();
       if (locked) {
-        lockSpam.current = true;
-        lockLastPress.current = now;
+        blockedAt.current = now;
+        readyNoticed.current = false;
+        if (now - lastBlockToast.current > 2500) {
+          lastBlockToast.current = now;
+          pushToast("Menyiapkan foto berikutnya… tunggu sebentar");
+        }
         return;
       }
-      if (lockSpam.current) {
-        if (now - lockLastPress.current < 350) {
-          lockLastPress.current = now;
+      if (blockedAt.current > 0) {
+        if (now - blockedAt.current < 800) {
+          blockedAt.current = now;
           return;
         }
-        lockSpam.current = false;
+        blockedAt.current = 0;
       }
       if (repeat) return;
       last.current = now;
       if (exitInProgress.current) return;
       triggerExit(dir, false);
     },
-    [triggerExit, visibleQueue],
+    [triggerExit, visibleQueue, pushToast],
   );
 
   useEffect(() => {
