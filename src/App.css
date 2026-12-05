@@ -4846,3 +4846,14 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     background: var(--bg, var(--surface));
   }
 }
+
+/* Kartu belakang muncul halus setelah batch berikutnya siap. */
+@keyframes stack-sheet-appear {
+  from { opacity: 0; }
+}
+.stack-sheet.stack-sheet-appear {
+  animation: stack-sheet-appear 200ms ease-out backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .stack-sheet.stack-sheet-appear { animation: none; }
+}

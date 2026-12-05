@@ -2340,6 +2340,7 @@ function App() {
                   stackAspectRatios={stackAspectRatios}
                   setStackAspectRatios={setStackAspectRatios}
                   frontBox={frontBox}
+                  hidden={nextNotReady}
                 />
 
                 {loadingPreview && (

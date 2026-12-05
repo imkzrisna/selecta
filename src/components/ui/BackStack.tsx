@@ -11,10 +11,12 @@ type Props = {
   stackAspectRatios: Record<string, number>;
   setStackAspectRatios: Dispatch<SetStateAction<Record<string, number>>>;
   frontBox: { w: number; h: number } | null;
+  hidden: boolean;
 };
 
 export default function BackStack(p: Props) {
   const { stackDepth: STACK_DEPTH } = p;
+  if (p.hidden) return null;
   return (
     <>
       {p.visibleQueue
@@ -27,7 +29,7 @@ export default function BackStack(p: Props) {
           return (
             <div
               key={q.path}
-              className="stack-sheet"
+              className="stack-sheet stack-sheet-appear"
               style={{
                 transform: `translate(${-(depth * 7)}%, ${-(depth * 7)}%) rotate(${-(depth * 3) + rotSeed * 0.5}deg) scale(${1 - depth * 0.05})`,
                 transformOrigin: "80% 80%",
