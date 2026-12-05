@@ -169,6 +169,9 @@ function App() {
   const exitToken = useRef(0);
   const exitActive = useRef(false);
   const lastLeftAt = useRef(0);
+  // Spam saat terkunci di ujung batch: diabaikan sampai berhenti menekan.
+  const lockSpam = useRef(false);
+  const lockLastPress = useRef(0);
   const lastRightAt = useRef(0);
   const burstStreak = useRef(0);
   const lastUndoAt = useRef(0);
@@ -1363,12 +1366,35 @@ function App() {
       const now = performance.now();
       const last = dir === "left" ? lastLeftAt : lastRightAt;
       // Tahan tombol tidak mengulang; tap cepat tetap animasi penuh.
+      const nx = visibleQueue[1];
+      const fr = visibleQueue[0];
+      const locked =
+        (!!nx &&
+          nx.kind === "image" &&
+          !previewCache.current.has(nx.path) &&
+          !failedPreviews.current.has(nx.path)) ||
+        (!!fr &&
+          fr.kind === "image" &&
+          !frontFull.current.has(fr.path) &&
+          !fullFailed.current.has(fr.path));
+      if (locked) {
+        lockSpam.current = true;
+        lockLastPress.current = now;
+        return;
+      }
+      if (lockSpam.current) {
+        if (now - lockLastPress.current < 350) {
+          lockLastPress.current = now;
+          return;
+        }
+        lockSpam.current = false;
+      }
       if (repeat) return;
       last.current = now;
       if (exitInProgress.current) return;
       triggerExit(dir, false);
     },
-    [triggerExit],
+    [triggerExit, visibleQueue],
   );
 
   useEffect(() => {
