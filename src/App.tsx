@@ -174,6 +174,7 @@ function App() {
   const blockedAt = useRef(0);
   const readyNoticed = useRef(true);
   const lastBlockToast = useRef(0);
+  const lockInfo = useRef({ at: 0, from: 0, to: 0 });
   // Daftar foto yang harus selesai semua sebelum kunci ujung batch terbuka.
   const batchWait = useRef<string[] | null>(null);
   const isLockedRef = useRef<() => boolean>(() => false);
@@ -774,7 +775,10 @@ function App() {
       if (blockedAt.current > 0 && !readyNoticed.current && !isLockedRef.current()) {
         readyNoticed.current = true;
         forceCacheRerender();
-        pushToast("Foto berikutnya sudah siap. Tekan lagi untuk lanjut");
+        pushToast(
+          `Foto ${lockInfo.current.from}–${lockInfo.current.to} berhasil diproses. Kamu masih di foto ${lockInfo.current.at}, tekan lagi untuk lanjut`,
+        );
+        lockInfo.current = { at: 0, from: 0, to: 0 };
       }
     }, 150);
     return () => window.clearInterval(id);
@@ -1399,9 +1403,20 @@ function App() {
       if (locked) {
         blockedAt.current = now;
         readyNoticed.current = false;
+        if (lockInfo.current.at === 0) {
+          const at = totalLoaded - queue.length + 1;
+          lockInfo.current = {
+            at,
+            from: at + 1,
+            to: Math.min(at + BATCH_SIZE, totalLoaded),
+          };
+          console.log("[LOCK] di foto", at, "menunggu", at + 1, "-", lockInfo.current.to);
+        }
         if (now - lastBlockToast.current > 2500) {
           lastBlockToast.current = now;
-          pushToast("Menyiapkan foto berikutnya… tunggu sebentar");
+          pushToast(
+            `Foto ${lockInfo.current.from}–${lockInfo.current.to} sedang diproses. Kamu masih di foto ${lockInfo.current.at}`,
+          );
         }
         return;
       }
@@ -1417,7 +1432,7 @@ function App() {
       if (exitInProgress.current) return;
       triggerExit(dir, false);
     },
-    [triggerExit, visibleQueue, pushToast],
+    [triggerExit, visibleQueue, pushToast, queue.length, totalLoaded],
   );
 
   useEffect(() => {
