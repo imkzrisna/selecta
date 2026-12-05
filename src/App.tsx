@@ -171,6 +171,9 @@ function App() {
   const lastLeftAt = useRef(0);
   // Spam saat terkunci di ujung batch: diabaikan sampai berhenti menekan.
   const lockSpam = useRef(false);
+  // Daftar foto yang harus selesai semua sebelum kunci ujung batch terbuka.
+  const batchWait = useRef<string[] | null>(null);
+  const isLockedRef = useRef<() => boolean>(() => false);
   const lockLastPress = useRef(0);
   const lastRightAt = useRef(0);
   const burstStreak = useRef(0);
@@ -736,6 +739,33 @@ function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stage, visibleQueue[0]?.path, visibleQueue.length]);
 
+  isLockedRef.current = () => {
+    const ready = (p: { path: string }) =>
+      previewCache.current.has(p.path) || failedPreviews.current.has(p.path);
+    if (batchWait.current) {
+      const done = batchWait.current.every((x) =>
+        ready({ path: x }),
+      );
+      if (!done) return true;
+      batchWait.current = null;
+    }
+    const nx = visibleQueue[1];
+    if (nx && nx.kind === "image" && !ready(nx)) {
+      batchWait.current = visibleQueue
+        .slice(1, 1 + BATCH_SIZE)
+        .filter((p) => p.kind === "image")
+        .map((p) => p.path);
+      return true;
+    }
+    const fr = visibleQueue[0];
+    return (
+      !!fr &&
+      fr.kind === "image" &&
+      !frontFull.current.has(fr.path) &&
+      !fullFailed.current.has(fr.path)
+    );
+  };
+
   // Batch: siapkan BATCH_SIZE foto berikutnya saat foto siap di depan menipis.
   const winInflight = useRef<Set<string>>(new Set());
   useEffect(() => {
@@ -1220,24 +1250,8 @@ function App() {
         loadingPreview
       )
         return;
-      // Foto berikutnya belum selesai diproses (ujung batch): tunggu.
-      const nxt = visibleQueue[1];
-      if (
-        nxt &&
-        nxt.kind === "image" &&
-        !previewCache.current.has(nxt.path) &&
-        !failedPreviews.current.has(nxt.path)
-      )
-        return;
-      // Foto belum selesai disiapkan: belum boleh di-skip/pick.
-      const front = visibleQueue[0];
-      if (
-        front &&
-        front.kind === "image" &&
-        !frontFull.current.has(front.path) &&
-        !fullFailed.current.has(front.path)
-      )
-        return;
+      // Ujung batch / foto belum siap: tekanan dibuang.
+      if (isLockedRef.current()) return;
       if (fast) {
         burstRef.current = true;
         setBurst(true);
@@ -1366,17 +1380,7 @@ function App() {
       const now = performance.now();
       const last = dir === "left" ? lastLeftAt : lastRightAt;
       // Tahan tombol tidak mengulang; tap cepat tetap animasi penuh.
-      const nx = visibleQueue[1];
-      const fr = visibleQueue[0];
-      const locked =
-        (!!nx &&
-          nx.kind === "image" &&
-          !previewCache.current.has(nx.path) &&
-          !failedPreviews.current.has(nx.path)) ||
-        (!!fr &&
-          fr.kind === "image" &&
-          !frontFull.current.has(fr.path) &&
-          !fullFailed.current.has(fr.path));
+      const locked = isLockedRef.current();
       if (locked) {
         lockSpam.current = true;
         lockLastPress.current = now;
@@ -2192,12 +2196,7 @@ function App() {
         (fullFailed.current.has(frontPath) ? previewSrc : undefined))
       : undefined;
   const frontWaited = false;
-  const nextPhoto = visibleQueue[1];
-  const nextNotReady =
-    !!nextPhoto &&
-    nextPhoto.kind === "image" &&
-    !previewCache.current.has(nextPhoto.path) &&
-    !failedPreviews.current.has(nextPhoto.path);
+  const nextNotReady = isLockedRef.current();
   const percentDone = totalLoaded
     ? Math.round(((frameNumber - 1) / totalLoaded) * 100)
     : 0;
