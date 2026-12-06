@@ -62,7 +62,6 @@ const UNDO_DECODE_WINDOW = 6;
 const READY_COUNT = 20;
 // Foto disiapkan per batch. Batch berikutnya mulai saat sisa foto siap <= trigger.
 const BATCH_SIZE = 20;
-const BATCH_TRIGGER = 2;
 // Setelah masuk sorting, prefetch latar jalan pelan: 1 pekerja + jeda ini.
 const BG_GAP_MS = 250;
 // Undo: gerbang ketukan sama dengan left arrow (120ms). Ditahan = burst
@@ -175,8 +174,9 @@ function App() {
   const readyNoticed = useRef(true);
   const lastBlockToast = useRef(0);
   const lockInfo = useRef({ at: 0, from: 0, to: 0 });
+  const batchOk = useRef<Set<string>>(new Set());
+  const tryApproveRef = useRef<() => void>(() => {});
   // Daftar foto yang harus selesai semua sebelum kunci ujung batch terbuka.
-  const batchWait = useRef<string[] | null>(null);
   const isLockedRef = useRef<() => boolean>(() => false);
   const lastRightAt = useRef(0);
   const burstStreak = useRef(0);
@@ -742,24 +742,12 @@ function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stage, visibleQueue[0]?.path, visibleQueue.length]);
 
+  const isReadyP = (p: { path: string }) =>
+    previewCache.current.has(p.path) || failedPreviews.current.has(p.path);
+
   isLockedRef.current = () => {
-    const ready = (p: { path: string }) =>
-      previewCache.current.has(p.path) || failedPreviews.current.has(p.path);
-    if (batchWait.current) {
-      const done = batchWait.current.every((x) =>
-        ready({ path: x }),
-      );
-      if (!done) return true;
-      batchWait.current = null;
-    }
     const nx = visibleQueue[1];
-    if (nx && nx.kind === "image" && !ready(nx)) {
-      batchWait.current = visibleQueue
-        .slice(1, 1 + BATCH_SIZE)
-        .filter((p) => p.kind === "image")
-        .map((p) => p.path);
-      return true;
-    }
+    if (nx && nx.kind === "image" && !batchOk.current.has(nx.path)) return true;
     const fr = visibleQueue[0];
     return (
       !!fr &&
@@ -769,9 +757,30 @@ function App() {
     );
   };
 
+  // Setujui batch berikutnya hanya kalau SEMUA fotonya sudah selesai diproses.
+  tryApproveRef.current = () => {
+    if (batchOk.current.size === 0) {
+      queue.slice(0, READY_COUNT).forEach((p) => batchOk.current.add(p.path));
+    }
+    const pending = visibleQueue
+      .slice(1)
+      .filter((p) => p.kind === "image" && !batchOk.current.has(p.path))
+      .slice(0, BATCH_SIZE);
+    if (pending.length === 0) return;
+    if (pending.every(isReadyP)) {
+      pending.forEach((p) => batchOk.current.add(p.path));
+      forceCacheRerender();
+    }
+  };
+
+  useEffect(() => {
+    if (stage === "setup" || stage === "preparing") batchOk.current.clear();
+  }, [stage]);
+
   useEffect(() => {
     if (stage !== "sorting") return;
     const id = window.setInterval(() => {
+      tryApproveRef.current();
       const posNow = totalLoaded - queue.length + 1;
       if (
         blockedAt.current > 0 &&
@@ -807,11 +816,14 @@ function App() {
       p.kind !== "image" ||
       previewCache.current.has(p.path) ||
       failedPreviews.current.has(p.path);
-    const first = visibleQueue.findIndex((p) => !isReady(p));
-    if (first === -1 || first >= BATCH_TRIGGER) return;
+    const nx0 = visibleQueue[1];
+    if (!nx0 || nx0.kind !== "image" || batchOk.current.has(nx0.path)) return;
+    const first = 1;
     const list = visibleQueue
-      .slice(first, first + BATCH_SIZE)
-      .filter((p) => p.kind === "image" && !isReady(p) && !winInflight.current.has(p.path));
+      .slice(first)
+      .filter((p) => p.kind === "image" && !batchOk.current.has(p.path))
+      .slice(0, BATCH_SIZE)
+      .filter((p) => !isReady(p) && !winInflight.current.has(p.path));
     // Sudah tertahan (<= 1 foto siap): kerjakan penuh. Selain itu pelan di latar.
     const urgent = true;
     let cursor = 0;
