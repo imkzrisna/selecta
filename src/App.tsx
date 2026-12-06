@@ -772,6 +772,18 @@ function App() {
   useEffect(() => {
     if (stage !== "sorting") return;
     const id = window.setInterval(() => {
+      const posNow = totalLoaded - queue.length + 1;
+      if (
+        blockedAt.current > 0 &&
+        !readyNoticed.current &&
+        lockInfo.current.at !== 0 &&
+        posNow !== lockInfo.current.at
+      ) {
+        // User sudah pindah posisi: batalkan notif tertunda.
+        readyNoticed.current = true;
+        lockInfo.current = { at: 0, from: 0, to: 0 };
+        blockedAt.current = 0;
+      }
       if (blockedAt.current > 0 && !readyNoticed.current && !isLockedRef.current()) {
         readyNoticed.current = true;
         forceCacheRerender();
@@ -782,7 +794,7 @@ function App() {
       }
     }, 150);
     return () => window.clearInterval(id);
-  }, [stage, pushToast]);
+  }, [stage, pushToast, queue.length, totalLoaded]);
 
   // Batch: siapkan BATCH_SIZE foto berikutnya saat foto siap di depan menipis.
   const winInflight = useRef<Set<string>>(new Set());
