@@ -12,7 +12,7 @@ export type ExitDirection = "left" | "right" | null;
 
 export type HistoryEntry = { type: "reject" | "select"; photo: PhotoEntry };
 
-export type ToastKind = "info" | "wait" | "success";
+export type ToastKind = "info" | "wait" | "success" | "warn";
 
 export type Toast = {
   id: number;
