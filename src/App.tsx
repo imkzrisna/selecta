@@ -175,6 +175,7 @@ function App() {
     path: string; at: number; from: number; to: number; notified: boolean; toastAt: number;
   } | null>(null);
   const lastPressAt = useRef(0);
+  const batchToastKey = useRef(0);
   const origIdx = useRef<Map<string, number>>(new Map());
   const batchOk = useRef<Set<string>>(new Set());
   const tryApproveRef = useRef<() => void>(() => {});
@@ -750,7 +751,7 @@ function App() {
     previewCache.current.has(p.path) || failedPreviews.current.has(p.path);
 
   isLockedRef.current = () => {
-    const nx = visibleQueue[1];
+    const nx = visibleQueue[2];
     if (nx && nx.kind === "image" && !batchOk.current.has(nx.path)) return true;
     const fr = visibleQueue[0];
     return (
@@ -797,7 +798,7 @@ function App() {
         h.notified = true;
         forceCacheRerender();
         pushToast(
-          `Foto ${h.from}–${h.to} berhasil diproses. Kamu masih di foto ${h.at}, tekan lagi untuk lanjut`,
+          `Foto ${h.from} sampai ${h.to} berhasil diproses. Kamu masih di foto ${h.at}, tekan lagi untuk lanjut.`,
         );
       }
       if (performance.now() - lastPressAt.current > 1000) holdRef.current = null;
@@ -816,9 +817,14 @@ function App() {
       p.kind !== "image" ||
       previewCache.current.has(p.path) ||
       failedPreviews.current.has(p.path);
-    const nx0 = visibleQueue[1];
+    const nx0 = visibleQueue[2];
     if (!nx0 || nx0.kind !== "image" || batchOk.current.has(nx0.path)) return;
-    const first = 1;
+    const first = 2;
+    const bFrom = origIdx.current.get(nx0.path) ?? 0;
+    if (bFrom && batchToastKey.current !== bFrom) {
+      batchToastKey.current = bFrom;
+      pushToast(`Foto ${bFrom} sampai ${Math.min(bFrom + BATCH_SIZE - 1, totalLoaded)} sedang diproses.`);
+    }
     const list = visibleQueue
       .slice(first)
       .filter((p) => p.kind === "image" && !batchOk.current.has(p.path))
@@ -1426,7 +1432,7 @@ function App() {
       // Tahan tombol tidak mengulang; tap cepat tetap animasi penuh.
       const locked = isLockedRef.current();
       const front0 = visibleQueue[0];
-      const nx = visibleQueue[1];
+      const nx = visibleQueue[2];
       const edge = !!nx && nx.kind === "image" && !batchOk.current.has(nx.path);
       let h = holdRef.current;
       if (h && (!front0 || front0.path !== h.path)) {
@@ -1438,18 +1444,18 @@ function App() {
         h = holdRef.current = {
           path: front0.path,
           at,
-          from: at + 1,
-          to: Math.min(at + BATCH_SIZE, totalLoaded),
+          from: at + 2,
+          to: Math.min(at + 1 + BATCH_SIZE, totalLoaded),
           notified: false,
           toastAt: now,
         };
-        pushToast(`Foto ${h.from}–${h.to} sedang diproses. Kamu masih di foto ${h.at}`);
+        pushToast(`Silakan tunggu, foto ${h.from} sampai ${h.to} sedang diproses hingga berhasil terbaca.`);
       }
       if (h) {
         lastPressAt.current = now;
         if (locked && now - h.toastAt > 3000) {
           h.toastAt = now;
-          pushToast(`Foto ${h.from}–${h.to} sedang diproses. Kamu masih di foto ${h.at}`);
+          pushToast(`Silakan tunggu, foto ${h.from} sampai ${h.to} sedang diproses hingga berhasil terbaca.`);
         }
         return;
       }
