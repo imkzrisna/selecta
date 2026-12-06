@@ -846,6 +846,31 @@ function App() {
     return () => window.clearInterval(id);
   }, [stage, pushToast, holdFrontPath]);
 
+  // Notif proses: otomatis muncul saat tiba di posisi kunci (foto 19) dan batch belum selesai.
+  const procPath = visibleQueue[0]?.path;
+  useEffect(() => {
+    if (stage !== "sorting") return;
+    const id = window.setInterval(() => {
+      const nx = visibleQueue[2];
+      const atEdge = !!nx && nx.kind === "image" && !batchOk.current.has(nx.path);
+      if (!atEdge) return;
+      const from = origIdx.current.get(nx.path) ?? 0;
+      if (!from) return;
+      const to = Math.min(from + BATCH_SIZE - 1, totalLoaded);
+      if (batchToastKey.current === from) return;
+      batchToastKey.current = from;
+      pushToast(
+        `Foto ${from} sampai ${to} sedang diproses.`,
+        "wait",
+        "batch-start",
+        20000,
+        { title: "Menyiapkan batch berikutnya", progress: 0 },
+      );
+    }, 200);
+    return () => window.clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stage, procPath, totalLoaded, pushToast]);
+
   // Batch: siapkan BATCH_SIZE foto berikutnya saat foto siap di depan menipis.
   const winInflight = useRef<Set<string>>(new Set());
   useEffect(() => {
@@ -863,7 +888,7 @@ function App() {
     const bFrom = origIdx.current.get(nx0.path) ?? 0;
     const showBatchToast = () => {
     if (!isLockedRef.current()) return;
-    if (bFrom && batchToastKey.current !== bFrom) {
+    if (false && bFrom && batchToastKey.current !== bFrom) {
       batchToastKey.current = bFrom;
       pushToast(`Foto ${bFrom} sampai ${Math.min(bFrom + BATCH_SIZE - 1, totalLoaded)} sedang diproses.`, "wait", "batch-start", 20000, { title: "Menyiapkan batch berikutnya", progress: 0 });
     }
