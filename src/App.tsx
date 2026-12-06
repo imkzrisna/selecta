@@ -830,20 +830,21 @@ function App() {
       .filter((p) => p.kind === "image" && !batchOk.current.has(p.path))
       .slice(0, BATCH_SIZE)
       .filter((p) => !isReady(p) && !winInflight.current.has(p.path));
-    // Sudah tertahan (<= 1 foto siap): kerjakan penuh. Selain itu pelan di latar.
-    const urgent = true;
+    // Penuh tenaga hanya kalau user sudah tertahan; selain itu pelan dan mengalah ke animasi.
+    const urgentNow = () => !!holdRef.current || isLockedRef.current();
     let cursor = 0;
+    let doneN = 0;
     const worker = async () => {
       while (!cancelled && gen === prefetchGeneration.current) {
         if (cursor >= list.length) return;
         const p = list[cursor++];
-        while (!urgent && exitInProgress.current && !cancelled) await sleep(80);
+        while (!urgentNow() && exitInProgress.current && !cancelled) await sleep(80);
         if (cancelled) return;
         winInflight.current.add(p.path);
         try {
           const f = await invoke<string>("get_preview", {
             path: p.path,
-            background: !urgent,
+            background: !urgentNow(),
           });
           cacheSet(previewCache.current, p.path, convertFileSrc(f), 600);
         } catch {
@@ -851,13 +852,14 @@ function App() {
         } finally {
           winInflight.current.delete(p.path);
         }
-        forceCacheRerender();
-        if (!urgent) await sleep(60);
+        doneN += 1;
+        if (doneN % 4 === 0 || cursor >= list.length) forceCacheRerender();
+        if (!urgentNow()) await sleep(60);
       }
     };
-    for (let i = 0; i < 4; i++) void worker();
+    for (let i = 0; i < 2; i++) void worker();
     return () => {
-      cancelled = true;
+      // Pekerja lanjut walau kartu pindah; berhenti hanya saat sesi berganti.
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stage, visibleQueue[0]?.path, visibleQueue.length]);
