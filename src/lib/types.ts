@@ -22,4 +22,5 @@ export type Toast = {
   title?: string;
   progress?: number;
   ttl?: number;
+  n?: number;
 };

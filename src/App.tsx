@@ -177,6 +177,7 @@ function App() {
   } | null>(null);
   const lastPressAt = useRef(0);
   const batchToastKey = useRef(0);
+  const nudgeN = useRef(0);
   const origIdx = useRef<Map<string, number>>(new Map());
   const batchOk = useRef<Set<string>>(new Set());
   const tryApproveRef = useRef<() => void>(() => {});
@@ -337,7 +338,7 @@ function App() {
       kind: ToastKind = "info",
       key?: string,
       ttl = 4200,
-      extra?: { title?: string; progress?: number },
+      extra?: { title?: string; progress?: number; n?: number },
     ) => {
       const arm = (id: number) => {
         const old = toastTimers.current.get(id);
@@ -835,10 +836,11 @@ function App() {
       if (isLockedRef.current()) return;
       if (!h.notified) {
         h.notified = true;
+        nudgeN.current = 0;
         dismissToast("batch-press");
         forceCacheRerender();
         pushToast(
-          `Foto ${h.from} sampai ${h.to} berhasil diproses. Kamu masih di foto ${h.at}, tekan lagi untuk lanjut.`, "success", "batch-start", 6000, { title: "Batch siap" },
+          `Foto ${h.from} sampai ${h.to} siap. Kamu masih di foto ${h.at}. Tekan ← atau → untuk lanjut.`, "success", "batch-start", 5000, { title: "Batch siap" },
         );
       }
       if (performance.now() - lastPressAt.current > 1000) holdRef.current = null;
@@ -1529,13 +1531,13 @@ function App() {
           notified: false,
           toastAt: now,
         };
-        pushToast(`Silakan tunggu, foto ${h.from} sampai ${h.to} sedang diproses hingga berhasil terbaca.`, "warn", "batch-press", 20000, { title: "Tunggu sebentar" });
+        pushToast(`Foto ${h.from} sampai ${h.to} sedang disiapkan. Posisimu aman di foto ${h.at}.${nudgeN.current > 4 ? " Tidak perlu menekan terus, akan aktif otomatis." : ""}`, "warn", "batch-press", 20000, { title: "Tunggu sebentar, belum ada yang terlewat", n: ++nudgeN.current });
       }
       if (h) {
         lastPressAt.current = now;
-        if (locked && now - h.toastAt > 3000) {
+        if (locked && now - h.toastAt > 250) {
           h.toastAt = now;
-          pushToast(`Silakan tunggu, foto ${h.from} sampai ${h.to} sedang diproses hingga berhasil terbaca.`, "warn", "batch-press", 20000, { title: "Tunggu sebentar" });
+          pushToast(`Foto ${h.from} sampai ${h.to} sedang disiapkan. Posisimu aman di foto ${h.at}.${nudgeN.current > 4 ? " Tidak perlu menekan terus, akan aktif otomatis." : ""}`, "warn", "batch-press", 20000, { title: "Tunggu sebentar, belum ada yang terlewat", n: ++nudgeN.current });
         }
         return;
       }
@@ -2106,7 +2108,7 @@ function App() {
       {toasts.map((t) => (
         <div
           className={`toast mono toast-${t.kind}`}
-          key={t.id}
+          key={t.id + "-" + (t.n ?? 0)}
           style={{ ["--ttl" as string]: `${t.ttl ?? 4200}ms` }}
           role={t.kind === "error" ? "alert" : undefined}
         >
