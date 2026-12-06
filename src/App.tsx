@@ -821,10 +821,12 @@ function App() {
     if (!nx0 || nx0.kind !== "image" || batchOk.current.has(nx0.path)) return;
     const first = 2;
     const bFrom = origIdx.current.get(nx0.path) ?? 0;
+    const showBatchToast = () => {
     if (bFrom && batchToastKey.current !== bFrom) {
       batchToastKey.current = bFrom;
       pushToast(`Foto ${bFrom} sampai ${Math.min(bFrom + BATCH_SIZE - 1, totalLoaded)} sedang diproses.`);
     }
+    };
     const list = visibleQueue
       .slice(first)
       .filter((p) => p.kind === "image" && !batchOk.current.has(p.path))
@@ -857,10 +859,11 @@ function App() {
         if (!urgentNow()) await sleep(60);
       }
     };
-    for (let i = 0; i < 2; i++) void worker();
-    return () => {
-      // Pekerja lanjut walau kartu pindah; berhenti hanya saat sesi berganti.
-    };
+    const startTimer = window.setTimeout(() => {
+      showBatchToast();
+      for (let i = 0; i < 2; i++) void worker();
+    }, 450);
+    return () => window.clearTimeout(startTimer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stage, visibleQueue[0]?.path, visibleQueue.length]);
 
