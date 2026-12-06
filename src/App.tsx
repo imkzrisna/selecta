@@ -321,9 +321,6 @@ function App() {
   }, [fullViewPhoto]);
 
   // --- Toasts (replace inline red text with a stack that self-clears) ---
-  const dismissToast = useCallback((key: string) => {
-    setToasts((cur) => cur.filter((n) => n.key !== key));
-  }, []);
   const toastTimers = useRef<Map<number, number>>(new Map());
   const pushToast = useCallback(
     (message: string, kind: ToastKind = "info", key?: string, ttl = 4200) => {
@@ -820,16 +817,15 @@ function App() {
       if (isLockedRef.current()) return;
       if (!h.notified) {
         h.notified = true;
-        dismissToast("batch-press");
         forceCacheRerender();
         pushToast(
-          `Foto ${h.from} sampai ${h.to} berhasil diproses. Kamu masih di foto ${h.at}, tekan lagi untuk lanjut.`, "success", "batch-start", 6000,
+          `Foto ${h.from} sampai ${h.to} berhasil diproses. Kamu masih di foto ${h.at}, tekan lagi untuk lanjut.`, "success", "batch", 6000,
         );
       }
       if (performance.now() - lastPressAt.current > 1000) holdRef.current = null;
     }, 150);
     return () => window.clearInterval(id);
-  }, [stage, pushToast, dismissToast, holdFrontPath]);
+  }, [stage, pushToast, holdFrontPath]);
 
   // Batch: siapkan BATCH_SIZE foto berikutnya saat foto siap di depan menipis.
   const winInflight = useRef<Set<string>>(new Set());
@@ -849,7 +845,7 @@ function App() {
     const showBatchToast = () => {
     if (bFrom && batchToastKey.current !== bFrom) {
       batchToastKey.current = bFrom;
-      pushToast(`Foto ${bFrom} sampai ${Math.min(bFrom + BATCH_SIZE - 1, totalLoaded)} sedang diproses.`, "wait", "batch-start", 20000);
+      pushToast(`Foto ${bFrom} sampai ${Math.min(bFrom + BATCH_SIZE - 1, totalLoaded)} sedang diproses.`, "wait", "batch", 20000);
     }
     };
     const list = visibleQueue
@@ -1479,13 +1475,13 @@ function App() {
           notified: false,
           toastAt: now,
         };
-        pushToast(`Silakan tunggu, foto ${h.from} sampai ${h.to} sedang diproses hingga berhasil terbaca.`, "warn", "batch-press", 20000);
+        pushToast(`Silakan tunggu, foto ${h.from} sampai ${h.to} sedang diproses hingga berhasil terbaca.`, "wait", "batch", 20000);
       }
       if (h) {
         lastPressAt.current = now;
         if (locked && now - h.toastAt > 3000) {
           h.toastAt = now;
-          pushToast(`Silakan tunggu, foto ${h.from} sampai ${h.to} sedang diproses hingga berhasil terbaca.`, "warn", "batch-press", 20000);
+          pushToast(`Silakan tunggu, foto ${h.from} sampai ${h.to} sedang diproses hingga berhasil terbaca.`, "wait", "batch", 20000);
         }
         return;
       }
@@ -2056,7 +2052,7 @@ function App() {
       {toasts.map((t) => (
         <div className={`toast mono toast-${t.kind}`} key={t.id}>
           <span className="toast-ico" aria-hidden="true">
-            {t.kind === "success" ? "✓" : t.kind === "wait" ? "" : t.kind === "warn" ? "!" : "i"}
+            {t.kind === "success" ? "✓" : t.kind === "wait" ? "" : "i"}
           </span>
           <span>{t.message}</span>
         </div>
