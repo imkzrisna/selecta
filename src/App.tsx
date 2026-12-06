@@ -321,9 +321,18 @@ function App() {
   }, [fullViewPhoto]);
 
   // --- Toasts (replace inline red text with a stack that self-clears) ---
+  const dismissToast = useCallback((key: string) => {
+    setToasts((cur) => cur.filter((n) => n.key !== key));
+  }, []);
   const toastTimers = useRef<Map<number, number>>(new Map());
   const pushToast = useCallback(
-    (message: string, kind: ToastKind = "info", key?: string, ttl = 4200) => {
+    (
+      message: string,
+      kind: ToastKind = "info",
+      key?: string,
+      ttl = 4200,
+      extra?: { title?: string; progress?: number },
+    ) => {
       const arm = (id: number) => {
         const old = toastTimers.current.get(id);
         if (old) window.clearTimeout(old);
@@ -339,11 +348,11 @@ function App() {
         const same = cur.find((n) => (key ? n.key === key : n.message === message));
         if (same) {
           arm(same.id);
-          return cur.map((n) => (n.id === same.id ? { ...n, message, kind } : n));
+          return cur.map((n) => (n.id === same.id ? { ...n, message, kind, ttl, ...extra } : n));
         }
         const id = ++toastId;
         arm(id);
-        return [...cur, { id, message, kind, key }].slice(-3);
+        return [...cur, { id, message, kind, key, ttl, ...extra }].slice(-3);
       });
     },
     [],
@@ -621,7 +630,7 @@ function App() {
       docs.forEach((p) => prefetchThumb(p.kind as "pdf" | "video", p.path));
       setStage("sorting");
     } catch (e) {
-      pushToast(String(e));
+      pushToast(String(e), "error");
       setStage("setup");
     }
   };
@@ -817,9 +826,10 @@ function App() {
       if (isLockedRef.current()) return;
       if (!h.notified) {
         h.notified = true;
+        dismissToast("batch-press");
         forceCacheRerender();
         pushToast(
-          `Foto ${h.from} sampai ${h.to} berhasil diproses. Kamu masih di foto ${h.at}, tekan lagi untuk lanjut.`, "success", "batch", 6000,
+          `Foto ${h.from} sampai ${h.to} berhasil diproses. Kamu masih di foto ${h.at}, tekan lagi untuk lanjut.`, "success", "batch-start", 6000, { title: "Batch siap" },
         );
       }
       if (performance.now() - lastPressAt.current > 1000) holdRef.current = null;
@@ -845,7 +855,7 @@ function App() {
     const showBatchToast = () => {
     if (bFrom && batchToastKey.current !== bFrom) {
       batchToastKey.current = bFrom;
-      pushToast(`Foto ${bFrom} sampai ${Math.min(bFrom + BATCH_SIZE - 1, totalLoaded)} sedang diproses.`, "wait", "batch", 20000);
+      pushToast(`Foto ${bFrom} sampai ${Math.min(bFrom + BATCH_SIZE - 1, totalLoaded)} sedang diproses.`, "wait", "batch-start", 20000, { title: "Menyiapkan batch berikutnya", progress: 0 });
     }
     };
     const list = visibleQueue
@@ -877,6 +887,15 @@ function App() {
         }
         doneN += 1;
         if (doneN % 4 === 0 || cursor >= list.length) forceCacheRerender();
+        if (bFrom && doneN < list.length && doneN % 2 === 0) {
+          pushToast(
+            `Foto ${bFrom} sampai ${Math.min(bFrom + BATCH_SIZE - 1, totalLoaded)} sedang diproses (${doneN}/${list.length}).`,
+            "wait",
+            "batch-start",
+            20000,
+            { title: "Menyiapkan batch berikutnya", progress: doneN / list.length },
+          );
+        }
         if (!urgentNow()) await sleep(60);
       }
     };
@@ -981,7 +1000,7 @@ function App() {
         }
       })
       .catch((e) => {
-        if (!cancelled) pushToast(String(e));
+        if (!cancelled) pushToast(String(e), "error");
       })
       .finally(() => {
         if (!cancelled) setLoadingPreview(false);
@@ -1475,13 +1494,13 @@ function App() {
           notified: false,
           toastAt: now,
         };
-        pushToast(`Silakan tunggu, foto ${h.from} sampai ${h.to} sedang diproses hingga berhasil terbaca.`, "wait", "batch", 20000);
+        pushToast(`Silakan tunggu, foto ${h.from} sampai ${h.to} sedang diproses hingga berhasil terbaca.`, "warn", "batch-press", 20000, { title: "Tunggu sebentar" });
       }
       if (h) {
         lastPressAt.current = now;
         if (locked && now - h.toastAt > 3000) {
           h.toastAt = now;
-          pushToast(`Silakan tunggu, foto ${h.from} sampai ${h.to} sedang diproses hingga berhasil terbaca.`, "wait", "batch", 20000);
+          pushToast(`Silakan tunggu, foto ${h.from} sampai ${h.to} sedang diproses hingga berhasil terbaca.`, "warn", "batch-press", 20000, { title: "Tunggu sebentar" });
         }
         return;
       }
@@ -1664,7 +1683,7 @@ function App() {
         setStage("done");
       }
     } catch (e) {
-      pushToast(String(e));
+      pushToast(String(e), "error");
     } finally {
       setIsProcessing(false);
     }
@@ -2050,11 +2069,32 @@ function App() {
   const ToastStack = toasts.length > 0 && (
     <div className="toast-stack" role="status" aria-live="polite">
       {toasts.map((t) => (
-        <div className={`toast mono toast-${t.kind}`} key={t.id}>
+        <div
+          className={`toast mono toast-${t.kind}`}
+          key={t.id}
+          style={{ ["--ttl" as string]: `${t.ttl ?? 4200}ms` }}
+          role={t.kind === "error" ? "alert" : undefined}
+        >
           <span className="toast-ico" aria-hidden="true">
-            {t.kind === "success" ? "✓" : t.kind === "wait" ? "" : "i"}
+            {t.kind === "success" ? "✓" : t.kind === "wait" ? "" : t.kind === "warn" ? "!" : t.kind === "error" ? "×" : "i"}
           </span>
-          <span>{t.message}</span>
+          <div className="toast-body">
+            {t.title && <div className="toast-title">{t.title}</div>}
+            <div className="toast-msg">{t.message}</div>
+            {t.progress !== undefined && (
+              <div className="toast-bar" aria-hidden="true">
+                <span style={{ width: `${Math.round(t.progress * 100)}%` }} />
+              </div>
+            )}
+          </div>
+          <button
+            type="button"
+            className="toast-close"
+            aria-label="Tutup notifikasi"
+            onClick={() => setToasts((x) => x.filter((n) => n.id !== t.id))}
+          >
+            ×
+          </button>
         </div>
       ))}
     </div>
