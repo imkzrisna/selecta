@@ -840,7 +840,7 @@ function App() {
         dismissToast("batch-press");
         forceCacheRerender();
         pushToast(
-          `Foto ${h.from} sampai ${h.to} siap. Kamu masih di foto ${h.at}. Tekan ← atau → untuk lanjut.`, "success", "batch-start", 5000, { title: "Batch siap" },
+          `Foto ${h.from} sampai ${h.to} siap. Kamu masih di foto ${h.at}, silakan lanjut.`, "success", "batch-start", 2500, { title: "Batch siap" },
         );
       }
       if (performance.now() - lastPressAt.current > 1000) holdRef.current = null;
@@ -1531,13 +1531,13 @@ function App() {
           notified: false,
           toastAt: now,
         };
-        pushToast(`Foto ${h.from} sampai ${h.to} sedang disiapkan. Posisimu aman di foto ${h.at}.${nudgeN.current > 4 ? " Tidak perlu menekan terus, akan aktif otomatis." : ""}`, "warn", "batch-press", 20000, { title: "Tunggu sebentar, belum ada yang terlewat", n: ++nudgeN.current });
+        pushToast(`Foto ${h.from} sampai ${h.to} sedang disiapkan. Posisimu aman di foto ${h.at}.${nudgeN.current > 8 ? " Sabar ya, hampir selesai." : nudgeN.current > 4 ? " Tidak perlu menekan terus, akan aktif otomatis." : ""}`, "warn", "batch-press", 20000, { title: "Tunggu sebentar, belum ada yang terlewat", n: ++nudgeN.current });
       }
       if (h) {
         lastPressAt.current = now;
         if (locked && now - h.toastAt > 250) {
           h.toastAt = now;
-          pushToast(`Foto ${h.from} sampai ${h.to} sedang disiapkan. Posisimu aman di foto ${h.at}.${nudgeN.current > 4 ? " Tidak perlu menekan terus, akan aktif otomatis." : ""}`, "warn", "batch-press", 20000, { title: "Tunggu sebentar, belum ada yang terlewat", n: ++nudgeN.current });
+          pushToast(`Foto ${h.from} sampai ${h.to} sedang disiapkan. Posisimu aman di foto ${h.at}.${nudgeN.current > 8 ? " Sabar ya, hampir selesai." : nudgeN.current > 4 ? " Tidak perlu menekan terus, akan aktif otomatis." : ""}`, "warn", "batch-press", 20000, { title: "Tunggu sebentar, belum ada yang terlewat", n: ++nudgeN.current });
         }
         return;
       }
@@ -2107,8 +2107,8 @@ function App() {
     <div className="toast-stack" role="status" aria-live="polite">
       {toasts.map((t) => (
         <div
-          className={`toast mono toast-${t.kind}`}
-          key={t.id + "-" + (t.n ?? 0)}
+          className={`toast mono toast-${t.kind}${t.kind === "warn" ? " shake-" + (((t.n ?? 0) % 2) + 1) + (((t.n ?? 0) > 8) ? " shake-strong" : ((t.n ?? 0) > 4) ? " shake-mid" : "") : ""}`}
+          key={t.id}
           style={{ ["--ttl" as string]: `${t.ttl ?? 4200}ms` }}
           role={t.kind === "error" ? "alert" : undefined}
         >
