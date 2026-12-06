@@ -4874,3 +4874,55 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 }
 .debug-badge .is-locked { color: #f87171; font-weight: 600; }
 .debug-badge .is-free { color: #4ade80; }
+
+/* ---- Notifikasi bertipe ---- */
+.toast-stack {
+  top: auto;
+  right: auto;
+  left: 50%;
+  bottom: 96px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  z-index: 80;
+}
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(92vw, 520px);
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+.toast-ico {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--surface-secondary, #eee);
+  color: var(--muted);
+}
+.toast-wait { border-color: #e9c46a; background: #fffbeb; }
+.toast-wait .toast-ico {
+  background: transparent;
+  border: 2px solid #e9c46a;
+  border-top-color: transparent;
+  animation: toast-spin 0.8s linear infinite;
+}
+.toast-success { border-color: #6fcf97; background: #f0fdf4; }
+.toast-success .toast-ico { background: #22c55e; color: #fff; }
+@keyframes toast-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .toast-wait .toast-ico { animation: none; }
+}
