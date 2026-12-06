@@ -4857,3 +4857,20 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
   .stack-sheet.stack-sheet-appear { animation: none; }
 }
+
+/* Lencana debug (hanya mode dev) */
+.debug-badge {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(24, 24, 27, 0.82);
+  color: #fff;
+  font-size: 11px;
+  line-height: 1.5;
+  pointer-events: none;
+  z-index: 70;
+}
+.debug-badge .is-locked { color: #f87171; font-weight: 600; }
+.debug-badge .is-free { color: #4ade80; }

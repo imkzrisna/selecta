@@ -18,6 +18,7 @@ import ShortcutsModal from "./components/ui/ShortcutsModal";
 import SortingTopBar from "./components/ui/SortingTopBar";
 import SortingControls from "./components/ui/SortingControls";
 import BackStack from "./components/ui/BackStack";
+import DebugBadge from "./components/ui/DebugBadge";
 import FrontCard from "./components/ui/FrontCard";
 import ExportScreen from "./components/screens/ExportScreen";
 import SetupScreen from "./components/screens/SetupScreen";
@@ -169,11 +170,12 @@ function App() {
   const exitActive = useRef(false);
   const lastLeftAt = useRef(0);
   // Spam saat terkunci di ujung batch: diabaikan sampai berhenti menekan.
-  // Waktu tekanan terakhir yang diblokir (0 = tidak ada). Selama < 800ms sejak itu, semua tekanan dibuang.
-  const blockedAt = useRef(0);
-  const readyNoticed = useRef(true);
-  const lastBlockToast = useRef(0);
-  const lockInfo = useRef({ at: 0, from: 0, to: 0 });
+  // Hold: aktif sejak tekanan pertama yang diblokir di ujung batch, dilepas HANYA oleh timer.
+  const holdRef = useRef<{
+    path: string; at: number; from: number; to: number; notified: boolean; toastAt: number;
+  } | null>(null);
+  const lastPressAt = useRef(0);
+  const origIdx = useRef<Map<string, number>>(new Map());
   const batchOk = useRef<Set<string>>(new Set());
   const tryApproveRef = useRef<() => void>(() => {});
   // Daftar foto yang harus selesai semua sebelum kunci ujung batch terbuka.
@@ -518,6 +520,8 @@ function App() {
         pushToast("Tidak ada foto ditemukan di folder tersebut.");
         return;
       }
+      origIdx.current = new Map(photos.map((p, i) => [p.path, i + 1]));
+      holdRef.current = null;
       history.current = [];
       setCanUndo(false);
       setMediaFilter("all");
@@ -777,33 +781,29 @@ function App() {
     if (stage === "setup" || stage === "preparing") batchOk.current.clear();
   }, [stage]);
 
+  const holdFrontPath = visibleQueue[0]?.path;
   useEffect(() => {
     if (stage !== "sorting") return;
     const id = window.setInterval(() => {
       tryApproveRef.current();
-      const posNow = totalLoaded - queue.length + 1;
-      if (
-        blockedAt.current > 0 &&
-        !readyNoticed.current &&
-        lockInfo.current.at !== 0 &&
-        posNow !== lockInfo.current.at
-      ) {
-        // User sudah pindah posisi: batalkan notif tertunda.
-        readyNoticed.current = true;
-        lockInfo.current = { at: 0, from: 0, to: 0 };
-        blockedAt.current = 0;
+      const h = holdRef.current;
+      if (!h) return;
+      if (holdFrontPath !== h.path) {
+        holdRef.current = null;
+        return;
       }
-      if (blockedAt.current > 0 && !readyNoticed.current && !isLockedRef.current()) {
-        readyNoticed.current = true;
+      if (isLockedRef.current()) return;
+      if (!h.notified) {
+        h.notified = true;
         forceCacheRerender();
         pushToast(
-          `Foto ${lockInfo.current.from}–${lockInfo.current.to} berhasil diproses. Kamu masih di foto ${lockInfo.current.at}, tekan lagi untuk lanjut`,
+          `Foto ${h.from}–${h.to} berhasil diproses. Kamu masih di foto ${h.at}, tekan lagi untuk lanjut`,
         );
-        lockInfo.current = { at: 0, from: 0, to: 0 };
       }
+      if (performance.now() - lastPressAt.current > 1000) holdRef.current = null;
     }, 150);
     return () => window.clearInterval(id);
-  }, [stage, pushToast, queue.length, totalLoaded]);
+  }, [stage, pushToast, holdFrontPath]);
 
   // Batch: siapkan BATCH_SIZE foto berikutnya saat foto siap di depan menipis.
   const winInflight = useRef<Set<string>>(new Set());
@@ -1294,7 +1294,7 @@ function App() {
         return;
       // Ujung batch / foto belum siap: tekanan dibuang.
       if (isLockedRef.current()) return;
-      if (blockedAt.current > 0 && performance.now() - blockedAt.current < 800) return;
+      if (holdRef.current) return;
       if (fast) {
         burstRef.current = true;
         setBurst(true);
@@ -1368,6 +1368,7 @@ function App() {
         trayEl: trayRef.current,
       });
 
+      console.log("[MOVE]", dir, "dari foto", origIdx.current.get(photo.path), "hold:", !!holdRef.current);
       // Catat keputusan sekarang; kartu berikutnya langsung naik.
       if (dir === "left") handleReject(photo);
       else handleSelect(photo);
@@ -1424,33 +1425,35 @@ function App() {
       const last = dir === "left" ? lastLeftAt : lastRightAt;
       // Tahan tombol tidak mengulang; tap cepat tetap animasi penuh.
       const locked = isLockedRef.current();
-      if (locked) {
-        blockedAt.current = now;
-        readyNoticed.current = false;
-        if (lockInfo.current.at === 0) {
-          const at = totalLoaded - queue.length + 1;
-          lockInfo.current = {
-            at,
-            from: at + 1,
-            to: Math.min(at + BATCH_SIZE, totalLoaded),
-          };
-          console.log("[LOCK] di foto", at, "menunggu", at + 1, "-", lockInfo.current.to);
-        }
-        if (now - lastBlockToast.current > 2500) {
-          lastBlockToast.current = now;
-          pushToast(
-            `Foto ${lockInfo.current.from}–${lockInfo.current.to} sedang diproses. Kamu masih di foto ${lockInfo.current.at}`,
-          );
+      const front0 = visibleQueue[0];
+      const nx = visibleQueue[1];
+      const edge = !!nx && nx.kind === "image" && !batchOk.current.has(nx.path);
+      let h = holdRef.current;
+      if (h && (!front0 || front0.path !== h.path)) {
+        holdRef.current = null;
+        h = null;
+      }
+      if (!h && edge && front0) {
+        const at = origIdx.current.get(front0.path) ?? 0;
+        h = holdRef.current = {
+          path: front0.path,
+          at,
+          from: at + 1,
+          to: Math.min(at + BATCH_SIZE, totalLoaded),
+          notified: false,
+          toastAt: now,
+        };
+        pushToast(`Foto ${h.from}–${h.to} sedang diproses. Kamu masih di foto ${h.at}`);
+      }
+      if (h) {
+        lastPressAt.current = now;
+        if (locked && now - h.toastAt > 3000) {
+          h.toastAt = now;
+          pushToast(`Foto ${h.from}–${h.to} sedang diproses. Kamu masih di foto ${h.at}`);
         }
         return;
       }
-      if (blockedAt.current > 0) {
-        if (now - blockedAt.current < 800) {
-          blockedAt.current = now;
-          return;
-        }
-        blockedAt.current = 0;
-      }
+      if (locked) return;
       if (repeat) return;
       last.current = now;
       if (exitInProgress.current) return;
@@ -2518,6 +2521,15 @@ function App() {
       )}
 
       {infoOpen && visibleQueue[0] && <InfoPanel photo={visibleQueue[0]} />}
+
+      <DebugBadge
+        pos={origIdx.current.get(current?.path ?? "") ?? 0}
+        total={totalLoaded}
+        approved={batchOk.current.size}
+        ready={previewCache.current.size}
+        locked={isLockedRef.current()}
+        hold={!!holdRef.current}
+      />
 
       {viewerOverlays}
 
