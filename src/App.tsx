@@ -324,6 +324,12 @@ function App() {
   const dismissToast = useCallback((key: string) => {
     setToasts((cur) => cur.filter((n) => n.key !== key));
   }, []);
+  const dismissWaiting = useCallback(() => {
+    setToasts((cur) => {
+      const next = cur.filter((n) => n.kind !== "wait" && n.kind !== "warn");
+      return next.length === cur.length ? cur : next;
+    });
+  }, []);
   const toastTimers = useRef<Map<number, number>>(new Map());
   const pushToast = useCallback(
     (
@@ -818,7 +824,10 @@ function App() {
     const id = window.setInterval(() => {
       tryApproveRef.current();
       const h = holdRef.current;
-      if (!h) return;
+      if (!h) {
+        if (!isLockedRef.current()) dismissWaiting();
+        return;
+      }
       if (holdFrontPath !== h.path) {
         holdRef.current = null;
         return;
@@ -853,6 +862,7 @@ function App() {
     const first = 2;
     const bFrom = origIdx.current.get(nx0.path) ?? 0;
     const showBatchToast = () => {
+    if (!isLockedRef.current()) return;
     if (bFrom && batchToastKey.current !== bFrom) {
       batchToastKey.current = bFrom;
       pushToast(`Foto ${bFrom} sampai ${Math.min(bFrom + BATCH_SIZE - 1, totalLoaded)} sedang diproses.`, "wait", "batch-start", 20000, { title: "Menyiapkan batch berikutnya", progress: 0 });
@@ -887,7 +897,7 @@ function App() {
         }
         doneN += 1;
         if (doneN % 4 === 0 || cursor >= list.length) forceCacheRerender();
-        if (bFrom && doneN < list.length && doneN % 2 === 0) {
+        if (bFrom && doneN < list.length && doneN % 2 === 0 && isLockedRef.current()) {
           pushToast(
             `Foto ${bFrom} sampai ${Math.min(bFrom + BATCH_SIZE - 1, totalLoaded)} sedang diproses (${doneN}/${list.length}).`,
             "wait",
