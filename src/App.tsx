@@ -38,6 +38,7 @@ import type {
   ExitDirection,
   HistoryEntry,
   Toast,
+  ToastKind,
 } from "./lib/types";
 import {
   seededOffset,
@@ -320,13 +321,33 @@ function App() {
   }, [fullViewPhoto]);
 
   // --- Toasts (replace inline red text with a stack that self-clears) ---
-  const pushToast = useCallback((message: string) => {
-    const id = ++toastId;
-    setToasts((t) => [...t, { id, message }]);
-    window.setTimeout(() => {
-      setToasts((t) => t.filter((x) => x.id !== id));
-    }, 4200);
-  }, []);
+  const toastTimers = useRef<Map<number, number>>(new Map());
+  const pushToast = useCallback(
+    (message: string, kind: ToastKind = "info", key?: string, ttl = 4200) => {
+      const arm = (id: number) => {
+        const old = toastTimers.current.get(id);
+        if (old) window.clearTimeout(old);
+        toastTimers.current.set(
+          id,
+          window.setTimeout(() => {
+            toastTimers.current.delete(id);
+            setToasts((x) => x.filter((n) => n.id !== id));
+          }, ttl),
+        );
+      };
+      setToasts((cur) => {
+        const same = cur.find((n) => (key ? n.key === key : n.message === message));
+        if (same) {
+          arm(same.id);
+          return cur.map((n) => (n.id === same.id ? { ...n, message, kind } : n));
+        }
+        const id = ++toastId;
+        arm(id);
+        return [...cur, { id, message, kind, key }].slice(-3);
+      });
+    },
+    [],
+  );
 
   // --- Pilih folder sumber foto ---
   const pickSourceFolder = async () => {
@@ -798,7 +819,7 @@ function App() {
         h.notified = true;
         forceCacheRerender();
         pushToast(
-          `Foto ${h.from} sampai ${h.to} berhasil diproses. Kamu masih di foto ${h.at}, tekan lagi untuk lanjut.`,
+          `Foto ${h.from} sampai ${h.to} berhasil diproses. Kamu masih di foto ${h.at}, tekan lagi untuk lanjut.`, "success", "batch", 6000,
         );
       }
       if (performance.now() - lastPressAt.current > 1000) holdRef.current = null;
@@ -824,7 +845,7 @@ function App() {
     const showBatchToast = () => {
     if (bFrom && batchToastKey.current !== bFrom) {
       batchToastKey.current = bFrom;
-      pushToast(`Foto ${bFrom} sampai ${Math.min(bFrom + BATCH_SIZE - 1, totalLoaded)} sedang diproses.`);
+      pushToast(`Foto ${bFrom} sampai ${Math.min(bFrom + BATCH_SIZE - 1, totalLoaded)} sedang diproses.`, "wait", "batch", 20000);
     }
     };
     const list = visibleQueue
@@ -1454,13 +1475,13 @@ function App() {
           notified: false,
           toastAt: now,
         };
-        pushToast(`Silakan tunggu, foto ${h.from} sampai ${h.to} sedang diproses hingga berhasil terbaca.`);
+        pushToast(`Silakan tunggu, foto ${h.from} sampai ${h.to} sedang diproses hingga berhasil terbaca.`, "wait", "batch", 20000);
       }
       if (h) {
         lastPressAt.current = now;
         if (locked && now - h.toastAt > 3000) {
           h.toastAt = now;
-          pushToast(`Silakan tunggu, foto ${h.from} sampai ${h.to} sedang diproses hingga berhasil terbaca.`);
+          pushToast(`Silakan tunggu, foto ${h.from} sampai ${h.to} sedang diproses hingga berhasil terbaca.`, "wait", "batch", 20000);
         }
         return;
       }
@@ -2029,8 +2050,11 @@ function App() {
   const ToastStack = toasts.length > 0 && (
     <div className="toast-stack" role="status" aria-live="polite">
       {toasts.map((t) => (
-        <div className="toast mono" key={t.id}>
-          {t.message}
+        <div className={`toast mono toast-${t.kind}`} key={t.id}>
+          <span className="toast-ico" aria-hidden="true">
+            {t.kind === "success" ? "✓" : t.kind === "wait" ? "" : "i"}
+          </span>
+          <span>{t.message}</span>
         </div>
       ))}
     </div>
