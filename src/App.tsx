@@ -334,19 +334,27 @@ function App() {
   const shakeToast = useCallback((strength: number) => {
     const el = document.querySelector<HTMLElement>(".toast.toast-warn");
     if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const px = Math.min(14, 6 + strength * 1.2);
-    el.getAnimations().forEach((a) => a.cancel());
+    const px = Math.min(18, 10 + strength * 0.9);
+    const hot = strength > 8;
+    el.getAnimations().forEach((x) => x.cancel());
+    // Getar STOP: kiri-kanan tegas tanpa redaman halus, lalu berhenti mendadak.
+    const kf = [-1, 1, -1, 1, -0.6, 0].map((m) => ({
+      transform: `translateX(${m * px}px)`,
+    }));
+    el.animate(kf, { duration: 280, easing: "steps(6, jump-end)" });
+    // Kilatan merah seperti lampu rem.
     el.animate(
       [
-        { transform: "translateX(0)" },
-        { transform: `translateX(${-px}px)` },
-        { transform: `translateX(${px}px)` },
-        { transform: `translateX(${-px * 0.7}px)` },
-        { transform: `translateX(${px * 0.7}px)` },
-        { transform: `translateX(${-px * 0.35}px)` },
-        { transform: "translateX(0)" },
+        { boxShadow: `0 0 0 3px rgba(239, 68, 68, ${hot ? 0.9 : 0.6})` },
+        { boxShadow: "0 0 0 0 rgba(239, 68, 68, 0)" },
       ],
-      { duration: 320, easing: "ease-out" },
+      { duration: 380, easing: "ease-out" },
+    );
+    el.classList.add("is-stop");
+    el.classList.toggle("is-stop-hot", hot);
+    window.clearTimeout(Number(el.dataset.stopT || 0));
+    el.dataset.stopT = String(
+      window.setTimeout(() => el.classList.remove("is-stop"), 700),
     );
   }, []);
   const toastTimers = useRef<Map<number, number>>(new Map());

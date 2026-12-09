@@ -5050,3 +5050,24 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
   .toast.toast-warn, .toast-warn .toast-ico, .toast-success { animation: none !important; }
 }
+
+/* ---- Getar STOP: pemaksaan saat menunggu ---- */
+.toast.toast-warn.is-stop {
+  border-color: #ef4444;
+  border-left-color: #ef4444;
+  background: #fff1f0;
+}
+.toast.toast-warn.is-stop .toast-ico {
+  background: #ef4444;
+  font-size: 0;
+  animation: none;
+}
+.toast.toast-warn.is-stop .toast-ico::before {
+  content: "";
+  width: 8px;
+  height: 2px;
+  background: #fff;
+  border-radius: 1px;
+}
+.toast.toast-warn.is-stop .toast-title { color: #b91c1c; }
+.toast.toast-warn.is-stop-hot { border-width: 2px; border-left-width: 5px; }
