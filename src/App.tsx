@@ -331,6 +331,24 @@ function App() {
       return next.length === cur.length ? cur : next;
     });
   }, []);
+  const shakeToast = useCallback((strength: number) => {
+    const el = document.querySelector<HTMLElement>(".toast.toast-warn");
+    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const px = Math.min(14, 6 + strength * 1.2);
+    el.getAnimations().forEach((a) => a.cancel());
+    el.animate(
+      [
+        { transform: "translateX(0)" },
+        { transform: `translateX(${-px}px)` },
+        { transform: `translateX(${px}px)` },
+        { transform: `translateX(${-px * 0.7}px)` },
+        { transform: `translateX(${px * 0.7}px)` },
+        { transform: `translateX(${-px * 0.35}px)` },
+        { transform: "translateX(0)" },
+      ],
+      { duration: 320, easing: "ease-out" },
+    );
+  }, []);
   const toastTimers = useRef<Map<number, number>>(new Map());
   const pushToast = useCallback(
     (
@@ -1535,6 +1553,8 @@ function App() {
       }
       if (h) {
         lastPressAt.current = now;
+        nudgeN.current += 1;
+        window.requestAnimationFrame(() => shakeToast(nudgeN.current));
         if (locked && now - h.toastAt > 250) {
           h.toastAt = now;
           pushToast(`Foto ${h.from} sampai ${h.to} sedang disiapkan. Posisimu aman di foto ${h.at}.${nudgeN.current > 8 ? " Sabar ya, hampir selesai." : nudgeN.current > 4 ? " Tidak perlu menekan terus, akan aktif otomatis." : ""}`, "warn", "batch-press", 20000, { title: "Tunggu sebentar, belum ada yang terlewat", n: ++nudgeN.current });
@@ -1547,7 +1567,7 @@ function App() {
       if (exitInProgress.current) return;
       triggerExit(dir, false);
     },
-    [triggerExit, visibleQueue, pushToast, queue.length, totalLoaded],
+    [triggerExit, visibleQueue, pushToast, shakeToast, queue.length, totalLoaded],
   );
 
   useEffect(() => {
