@@ -863,7 +863,14 @@ function App() {
           `Foto ${h.from} sampai ${h.to} siap. Kamu masih di foto ${h.at}, silakan lanjut.`, "success", "batch-start", 2500, { title: "Batch siap" },
         );
       }
-      if (performance.now() - lastPressAt.current > 1000) holdRef.current = null;
+      if (performance.now() - lastPressAt.current > 400) {
+        holdRef.current = null;
+        nudgeN.current = 0;
+        // Kembalikan fokus keyboard ke jendela (notif/tombol yang hilang bisa merebutnya).
+        (document.activeElement as HTMLElement | null)?.blur();
+        document.body.tabIndex = -1;
+        document.body.focus({ preventScroll: true });
+      }
     }, 150);
     return () => window.clearInterval(id);
   }, [stage, pushToast, holdFrontPath]);
@@ -2149,6 +2156,8 @@ function App() {
           <button
             type="button"
             className="toast-close"
+            tabIndex={-1}
+            onMouseDown={(e) => e.preventDefault()}
             aria-label="Tutup notifikasi"
             onClick={() => setToasts((x) => x.filter((n) => n.id !== t.id))}
           >
