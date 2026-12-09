@@ -333,28 +333,22 @@ function App() {
   }, []);
   const shakeToast = useCallback((strength: number) => {
     const el = document.querySelector<HTMLElement>(".toast.toast-warn");
-    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const px = Math.min(18, 10 + strength * 0.9);
-    const hot = strength > 8;
+    if (!el) return;
+    if (strength >= 5) el.classList.add("is-lockout");
+    if (strength > 5) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const px = 4 + strength;
     el.getAnimations().forEach((x) => x.cancel());
-    // Getar STOP: kiri-kanan tegas tanpa redaman halus, lalu berhenti mendadak.
-    const kf = [-1, 1, -1, 1, -0.6, 0].map((m) => ({
-      transform: `translateX(${m * px}px)`,
-    }));
-    el.animate(kf, { duration: 280, easing: "steps(6, jump-end)" });
-    // Kilatan merah seperti lampu rem.
     el.animate(
       [
-        { boxShadow: `0 0 0 3px rgba(239, 68, 68, ${hot ? 0.9 : 0.6})` },
-        { boxShadow: "0 0 0 0 rgba(239, 68, 68, 0)" },
+        { transform: "translateX(0)" },
+        { transform: `translateX(${-px}px)` },
+        { transform: `translateX(${px * 0.8}px)` },
+        { transform: `translateX(${-px * 0.5}px)` },
+        { transform: `translateX(${px * 0.25}px)` },
+        { transform: "translateX(0)" },
       ],
-      { duration: 380, easing: "ease-out" },
-    );
-    el.classList.add("is-stop");
-    el.classList.toggle("is-stop-hot", hot);
-    window.clearTimeout(Number(el.dataset.stopT || 0));
-    el.dataset.stopT = String(
-      window.setTimeout(() => el.classList.remove("is-stop"), 700),
+      { duration: 360, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
     );
   }, []);
   const toastTimers = useRef<Map<number, number>>(new Map());
@@ -1557,15 +1551,15 @@ function App() {
           notified: false,
           toastAt: now,
         };
-        pushToast(`Foto ${h.from} sampai ${h.to} sedang disiapkan. Posisimu aman di foto ${h.at}.${nudgeN.current > 8 ? " Sabar ya, hampir selesai." : nudgeN.current > 4 ? " Tidak perlu menekan terus, akan aktif otomatis." : ""}`, "warn", "batch-press", 20000, { title: "Tunggu sebentar, belum ada yang terlewat", n: ++nudgeN.current });
+        pushToast(`Foto ${h.from} sampai ${h.to} sedang disiapkan. Posisimu aman di foto ${h.at}.${nudgeN.current >= 5 ? " Tombol aktif otomatis setelah selesai." : ""}`, "warn", "batch-press", 20000, { title: nudgeN.current >= 5 ? "Tombol dikunci sementara" : "Tunggu sebentar, belum ada yang terlewat" });
       }
       if (h) {
         lastPressAt.current = now;
         nudgeN.current += 1;
         window.requestAnimationFrame(() => shakeToast(nudgeN.current));
-        if (locked && now - h.toastAt > 250) {
+        if (locked && now - h.toastAt > 250 && nudgeN.current <= 5) {
           h.toastAt = now;
-          pushToast(`Foto ${h.from} sampai ${h.to} sedang disiapkan. Posisimu aman di foto ${h.at}.${nudgeN.current > 8 ? " Sabar ya, hampir selesai." : nudgeN.current > 4 ? " Tidak perlu menekan terus, akan aktif otomatis." : ""}`, "warn", "batch-press", 20000, { title: "Tunggu sebentar, belum ada yang terlewat", n: ++nudgeN.current });
+          pushToast(`Foto ${h.from} sampai ${h.to} sedang disiapkan. Posisimu aman di foto ${h.at}.${nudgeN.current >= 5 ? " Tombol aktif otomatis setelah selesai." : ""}`, "warn", "batch-press", 20000, { title: nudgeN.current >= 5 ? "Tombol dikunci sementara" : "Tunggu sebentar, belum ada yang terlewat" });
         }
         return;
       }
