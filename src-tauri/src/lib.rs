@@ -366,6 +366,16 @@ fn ffmpeg_bin() -> String {
             return c.to_string();
         }
     }
+    #[cfg(windows)]
+    for c in [
+        "C:\\ffmpeg\\bin\\ffmpeg.exe",
+        "C:\\Program Files\\ffmpeg\\bin\\ffmpeg.exe",
+        "C:\\Program Files (x86)\\ffmpeg\\bin\\ffmpeg.exe",
+    ] {
+        if Path::new(c).exists() {
+            return c.to_string();
+        }
+    }
     "ffmpeg".to_string()
 }
 
@@ -803,18 +813,46 @@ fn get_full_image(path: String, app: AppHandle) -> Result<String, String> {
     if out.exists() {
         return Ok(out.to_string_lossy().to_string());
     }
-    let res = Command::new("sips")
-        .args(["-s", "format", "png"])
-        .arg(&path)
-        .arg("--out")
-        .arg(&out)
-        .output()
-        .map_err(|e| format!("Gagal menjalankan sips: {}", e))?;
-    if !res.status.success() {
-        let _ = fs::remove_file(&out);
-        return Err(String::from_utf8_lossy(&res.stderr).to_string());
+    #[cfg(target_os = "macos")]
+    {
+        let res = Command::new("sips")
+            .args(["-s", "format", "png"])
+            .arg(&path)
+            .arg("--out")
+            .arg(&out)
+            .output()
+            .map_err(|e| format!("Gagal menjalankan sips: {}", e))?;
+        if !res.status.success() {
+            let _ = fs::remove_file(&out);
+            return Err(String::from_utf8_lossy(&res.stderr).to_string());
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        convert_to_png_portable(&path, &out).map_err(|e| {
+            let _ = fs::remove_file(&out);
+            e
+        })?;
     }
     Ok(out.to_string_lossy().to_string())
+}
+
+#[cfg(windows)]
+fn convert_to_png_portable(src: &str, out: &Path) -> Result<(), String> {
+    use image::ImageReader;
+    let img = ImageReader::open(src)
+        .map_err(|e| e.to_string())?
+        .with_guessed_format()
+        .map_err(|e| e.to_string())?
+        .decode()
+        .map_err(|e| format!("Format tidak didukung: {}", e))?;
+    img.save_with_format(out, image::ImageFormat::Png)
+        .map_err(|e| e.to_string())
+}
+
+#[cfg(all(not(target_os = "macos"), not(windows)))]
+fn convert_to_png_portable(_src: &str, _out: &Path) -> Result<(), String> {
+    Err("Konversi belum didukung di platform ini".to_string())
 }
 
 #[derive(Serialize)]
@@ -842,6 +880,14 @@ fn get_file_info(path: String) -> Result<FileInfo, String> {
         .to_lowercase();
     let mut width = None;
     let mut height = None;
+    #[cfg(windows)]
+    if kind_for_ext(&ext) == Some("image") {
+        if let Ok((w, h)) = image::image_dimensions(&path) {
+            width = Some(w as u64);
+            height = Some(h as u64);
+        }
+    }
+    #[cfg(target_os = "macos")]
     if kind_for_ext(&ext) == Some("image") {
         if let Ok(out) = Command::new("sips")
             .args(["-g", "pixelWidth", "-g", "pixelHeight"])
