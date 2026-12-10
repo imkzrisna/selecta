@@ -173,7 +173,7 @@ function App() {
   // Spam saat terkunci di ujung batch: diabaikan sampai berhenti menekan.
   // Hold: aktif sejak tekanan pertama yang diblokir di ujung batch, dilepas HANYA oleh timer.
   const holdRef = useRef<{
-    path: string; at: number; from: number; to: number; notified: boolean; toastAt: number;
+    path: string; at: number; from: number; to: number; notified: boolean; toastAt: number; readyAt?: number;
   } | null>(null);
   const lastPressAt = useRef(0);
   const batchToastKey = useRef(0);
@@ -863,7 +863,8 @@ function App() {
           `Foto ${h.from} sampai ${h.to} siap. Kamu masih di foto ${h.at}, silakan lanjut.`, "success", "batch-start", 2500, { title: "Batch siap" },
         );
       }
-      if (performance.now() - lastPressAt.current > 400) {
+      if (!h.readyAt) h.readyAt = performance.now();
+      if (performance.now() - h.readyAt > 600) {
         holdRef.current = null;
         nudgeN.current = 0;
         // Kembalikan fokus keyboard ke jendela (notif/tombol yang hilang bisa merebutnya).
@@ -1483,7 +1484,6 @@ function App() {
         trayEl: trayRef.current,
       });
 
-      console.log("[MOVE]", dir, "dari foto", origIdx.current.get(photo.path), "hold:", !!holdRef.current);
       // Catat keputusan sekarang; kartu berikutnya langsung naik.
       if (dir === "left") handleReject(photo);
       else handleSelect(photo);
@@ -1603,6 +1603,7 @@ function App() {
     if (stage !== "sorting") return;
 
     const handler = (e: KeyboardEvent) => {
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight")
       const cmdOrCtrl = e.metaKey || e.ctrlKey;
       const target = e.target as HTMLElement | null;
       const isTypingTarget =
@@ -1670,8 +1671,15 @@ function App() {
       }
     };
 
+    const probe = (e: KeyboardEvent) => {
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight")
+    };
+    window.addEventListener("keydown", probe, true);
     window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
+    return () => {
+      window.removeEventListener("keydown", probe, true);
+      window.removeEventListener("keydown", handler);
+    };
   }, [
     stage,
     triggerExit,
