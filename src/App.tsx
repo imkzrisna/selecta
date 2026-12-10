@@ -1603,7 +1603,6 @@ function App() {
     if (stage !== "sorting") return;
 
     const handler = (e: KeyboardEvent) => {
-      if (e.key === "ArrowLeft" || e.key === "ArrowRight")
       const cmdOrCtrl = e.metaKey || e.ctrlKey;
       const target = e.target as HTMLElement | null;
       const isTypingTarget =
@@ -1671,15 +1670,8 @@ function App() {
       }
     };
 
-    const probe = (e: KeyboardEvent) => {
-      if (e.key === "ArrowLeft" || e.key === "ArrowRight")
-    };
-    window.addEventListener("keydown", probe, true);
     window.addEventListener("keydown", handler);
-    return () => {
-      window.removeEventListener("keydown", probe, true);
-      window.removeEventListener("keydown", handler);
-    };
+    return () => window.removeEventListener("keydown", handler);
   }, [
     stage,
     triggerExit,
