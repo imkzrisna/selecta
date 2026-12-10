@@ -671,10 +671,6 @@ button:disabled {
   }
 }
 
-.preview-card.settling {
-  transition: transform 0.28s cubic-bezier(0.2, 0.7, 0.3, 1);
-}
-
 .preview-photo-inner {
   /* Animasi resize smooth saat kartu belakang (mis. rasio 1:1,
      40x40) naik jadi current (mis. rasio 3:2, kotak preview penuh). */
@@ -863,14 +859,6 @@ button:disabled {
     exit-to-selected-fade 190ms linear 190ms forwards;
   z-index: 30;
   pointer-events: none;
-}
-
-.filename {
-  margin-top: 14px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--muted);
-  text-align: center;
 }
 
 .controls {
@@ -1352,7 +1340,6 @@ button:disabled {
   display: none;
 }
 
-.sorting-screen.immersive .filename,
 .sorting-screen.immersive .hint {
   display: none;
 }
@@ -1454,7 +1441,6 @@ button:disabled {
 
 @media (prefers-reduced-motion: reduce) {
   .preview-card,
-  .preview-card.settling,
   .preview-card.exit-left,
   .preview-card.exit-right,
   .selected-tray.tray-bump,
@@ -2358,11 +2344,6 @@ button[title="Lihat semua shortcut keyboard"]:active:not(:disabled) {
   margin-top: 44px; /* ruang untuk kartu tumpukan di belakang */
 }
 
-.sorting-screen:not(.immersive) .filename {
-  flex-shrink: 0;
-  margin-top: 10px;
-}
-
 .sorting-screen:not(.immersive) .controls {
   flex-shrink: 0;
   margin-top: 10px;
@@ -2544,7 +2525,6 @@ button[title="Lihat semua shortcut keyboard"]:active:not(:disabled) {
   margin-top: 44px;
   cursor: default;
 }
-.review-screen .filename,
 .review-screen .controls,
 .review-screen .hint {
   flex-shrink: 0;
