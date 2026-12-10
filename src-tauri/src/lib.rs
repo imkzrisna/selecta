@@ -267,37 +267,48 @@ fn get_preview(path: String, app: AppHandle, is_prefetch: Option<bool>, backgrou
     // -Z 2048          -> sisi terpanjang max 2048px
     // -s formatOptions -> JPEG 80%
     // Input asli TIDAK PERNAH ditimpa; hasil ditulis ke file .part lalu di-rename.
-    // Mode latar: prioritas CPU paling rendah supaya kartu yang sedang dilihat didahulukan.
-    let mut cmd = if background.unwrap_or(false) {
-        let mut c = Command::new("nice");
-        c.args(["-n", "19", "sips"]);
-        c
-    } else {
-        Command::new("sips")
-    };
-    let output = cmd
-        .args([
-            "-Z",
-            "2048",
-            "-s",
-            "format",
-            "jpeg",
-            "-s",
-            "formatOptions",
-            "80",
-            path.as_str(),
-            "--out",
-        ])
-        .arg(&tmp)
-        .output()
-        .map_err(|e| format!("Gagal menjalankan sips: {}", e))?;
+    #[cfg(target_os = "macos")]
+    {
+        // Mode latar: prioritas CPU paling rendah supaya kartu yang sedang dilihat didahulukan.
+        let mut cmd = if background.unwrap_or(false) {
+            let mut c = Command::new("nice");
+            c.args(["-n", "19", "sips"]);
+            c
+        } else {
+            Command::new("sips")
+        };
+        let output = cmd
+            .args([
+                "-Z",
+                "2048",
+                "-s",
+                "format",
+                "jpeg",
+                "-s",
+                "formatOptions",
+                "80",
+                path.as_str(),
+                "--out",
+            ])
+            .arg(&tmp)
+            .output()
+            .map_err(|e| format!("Gagal menjalankan sips: {}", e))?;
 
-    if !output.status.success() {
-        let _ = fs::remove_file(&tmp);
-        return Err(format!(
-            "sips gagal convert: {}",
-            String::from_utf8_lossy(&output.stderr)
-        ));
+        if !output.status.success() {
+            let _ = fs::remove_file(&tmp);
+            return Err(format!(
+                "sips gagal convert: {}",
+                String::from_utf8_lossy(&output.stderr)
+            ));
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = background;
+        make_preview_portable(&path, &tmp).map_err(|e| {
+            let _ = fs::remove_file(&tmp);
+            e
+        })?;
     }
     fs::rename(&tmp, &thumb).map_err(|e| e.to_string())?;
 
@@ -314,6 +325,34 @@ fn get_preview(path: String, app: AppHandle, is_prefetch: Option<bool>, backgrou
     );
 
     Ok(thumb.to_string_lossy().to_string())
+}
+
+// Non-macOS: preview JPEG 2048px lewat crate image (format umum saja).
+#[cfg(all(not(target_os = "macos"), windows))]
+fn make_preview_portable(src: &str, out: &Path) -> Result<(), String> {
+    use image::{codecs::jpeg::JpegEncoder, imageops::FilterType, ImageReader};
+    let img = ImageReader::open(src)
+        .map_err(|e| e.to_string())?
+        .with_guessed_format()
+        .map_err(|e| e.to_string())?
+        .decode()
+        .map_err(|e| format!("Format tidak didukung: {}", e))?;
+    let img = if img.width().max(img.height()) > 2048 {
+        img.resize(2048, 2048, FilterType::Triangle)
+    } else {
+        img
+    };
+    let file = fs::File::create(out).map_err(|e| e.to_string())?;
+    let mut w = std::io::BufWriter::new(file);
+    JpegEncoder::new_with_quality(&mut w, 80)
+        .encode_image(&img.to_rgb8())
+        .map_err(|e| e.to_string())
+}
+
+// Platform lain (Linux): belum didukung.
+#[cfg(all(not(target_os = "macos"), not(windows)))]
+fn make_preview_portable(_src: &str, _out: &Path) -> Result<(), String> {
+    Err("Preview belum didukung di platform ini".to_string())
 }
 
 // App GUI macOS tidak mewarisi PATH shell, jadi cari ffmpeg di lokasi umum.
