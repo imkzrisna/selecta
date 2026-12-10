@@ -5072,3 +5072,8 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   animation: none;
 }
 .toast.toast-warn.is-lockout .toast-title { color: #334155; }
+
+/* Kartu belakang: tanpa filter blur (tidak terlihat, tetapi mahal untuk GPU). */
+.stack-sheet {
+  filter: none !important;
+}
