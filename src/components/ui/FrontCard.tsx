@@ -3,6 +3,7 @@ import PdfViewer from "../media/PdfViewer";
 import VideoViewer from "../media/VideoViewer";
 import { DelayedSpinner } from "./DelayedSpinner";
 import { extOf } from "../../lib/utils";
+import { useCardDrag } from "../../lib/useCardDrag";
 import type { useCardPinchZoom } from "../../lib/useCardPinchZoom";
 import type { useFitUpscale } from "../../lib/useFitUpscale";
 import type { PhotoEntry, ExitDirection } from "../../lib/types";
@@ -49,10 +50,12 @@ export default function FrontCard(p: Props) {
   } = p;
   const STACK_DEPTH = p.stackDepth;
   const handleExitAnimationEnd = p.onExitAnimationEnd;
+  const drag = useCardDrag(!isExiting && !pinch.zoomed);
   return (
                     <div
                       key={current?.path}
                       ref={cardRef}
+                      {...drag}
                       className={
                         "preview-card" +
                         (exitDir === "left" ? " exit-left" : "") +
