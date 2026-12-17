@@ -614,15 +614,25 @@ fn export_files(
         let mut used: std::collections::HashSet<String> = std::collections::HashSet::new();
         let mut zipped: Vec<String> = Vec::new();
         for it in &items {
-            let res: Result<(), String> = (|| {
-                let entry = unique_entry(&mut used, &it.name);
-                writer.start_file(entry, opts).map_err(|e| e.to_string())?;
+            let mut aborted: Result<(), String> = Ok(());
+            let res: Result<String, String> = (|| {
+                // Buka file dulu, supaya kegagalan tidak meninggalkan entri kosong.
                 let mut f = fs::File::open(&it.path).map_err(|e| e.to_string())?;
-                std::io::copy(&mut f, &mut writer).map_err(|e| e.to_string())?;
-                Ok(())
+                let len = f.metadata().map_err(|e| e.to_string())?.len();
+                let entry = unique_entry(&mut used, &it.name);
+                writer
+                    .start_file(entry.clone(), opts.large_file(len >= 0xF000_0000))
+                    .map_err(|e| e.to_string())?;
+                if let Err(e) = std::io::copy(&mut f, &mut writer) {
+                    aborted = writer.abort_file().map_err(|a| a.to_string());
+                    return Err(e.to_string());
+                }
+                Ok(entry)
             })();
+            // Kalau entri rusak tidak bisa dibuang, hentikan sebelum file asli dihapus.
+            aborted?;
             match res {
-                Ok(()) => {
+                Ok(entry) => {
                     ok += 1;
                     zipped.push(it.path.clone());
                     let secs = fs::metadata(&it.path)
@@ -632,7 +642,7 @@ fn export_files(
                         .map(|d| d.as_secs())
                         .unwrap_or(0);
                     mtimes.push(secs);
-                    moves.push((it.path.clone(), it.name.clone()));
+                    moves.push((it.path.clone(), entry));
                 }
                 Err(e) => failed.push(format!("{}: {}", it.name, e)),
             }
@@ -665,6 +675,7 @@ fn export_files(
     if !moves.is_empty() {
         let log = serde_json::json!({
             "mode": mode,
+            "byName": true,
             "zip": zip_out,
             "moves": moves,
             "mtimes": mtimes,
@@ -727,9 +738,15 @@ fn undo_last_export(app: AppHandle) -> Result<UndoResult, String> {
         match fs::File::open(&zp).map_err(|e| e.to_string()).and_then(|f| zip::ZipArchive::new(f).map_err(|e| e.to_string())) {
             Ok(mut ar) => {
                 // entri ZIP berurutan sama dengan urutan moves
-                for (i, (orig, _)) in moves.iter().enumerate() {
+                for (i, (orig, dst)) in moves.iter().enumerate() {
                     let res: Result<(), String> = (|| {
-                        let mut entry = ar.by_index(i).map_err(|e| e.to_string())?;
+                        // Log lama belum punya "byName", jadi tetap pakai urutan.
+                        let mut entry = if v["byName"].as_bool().unwrap_or(false) {
+                            ar.by_name(dst)
+                        } else {
+                            ar.by_index(i)
+                        }
+                        .map_err(|e| e.to_string())?;
                         let out = dest_for(orig);
                         let mut f = fs::File::create(&out).map_err(|e| e.to_string())?;
                         std::io::copy(&mut entry, &mut f).map_err(|e| e.to_string())?;
