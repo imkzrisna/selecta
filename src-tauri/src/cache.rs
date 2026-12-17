@@ -148,6 +148,29 @@ pub fn trim_thumbs(app: &AppHandle, max_bytes: u64) -> Result<TrimReport, String
     r
 }
 
+// Cache yang lebih tua dari ini dihapus otomatis. Ubah angka 3 sesuai kebutuhan.
+const CACHE_TTL: std::time::Duration = std::time::Duration::from_secs(3 * 24 * 60 * 60);
+
+fn expire_dir(dir: &std::path::Path, report: &mut TrimReport) {
+    let Ok(rd) = fs::read_dir(dir) else { return };
+    for e in rd.flatten() {
+        let Ok(m) = e.metadata() else { continue };
+        if !m.is_file() {
+            continue;
+        }
+        let expired = m
+            .modified()
+            .ok()
+            .and_then(|t| t.elapsed().ok())
+            .map(|age| age > CACHE_TTL)
+            .unwrap_or(false);
+        if expired && fs::remove_file(e.path()).is_ok() {
+            report.removed_files += 1;
+            report.freed += m.len();
+        }
+    }
+}
+
 /// Pangkas satu folder cache (file terlama dulu) sampai total <= max_bytes.
 /// Hanya menyentuh file langsung di dalam folder itu.
 fn trim_dir_lru(dir: &std::path::Path, max_bytes: u64, report: &mut TrimReport) {
@@ -186,7 +209,14 @@ fn trim_dir_lru(dir: &std::path::Path, max_bytes: u64, report: &mut TrimReport) 
 }
 
 fn trim_thumbs_inner(app: &AppHandle, max_bytes: u64) -> Result<TrimReport, String> {
-    let thumbs = cache_dir(app)?.join("thumbs");
+    let root = cache_dir(app)?;
+    let thumbs = root.join("thumbs");
+    let mut report = TrimReport { removed_files: 0, freed: 0 };
+    for dir in ["thumbs", "full", "screen"] {
+        expire_dir(&root.join(dir), &mut report);
+    }
+    expire_dir(&std::env::temp_dir().join("selecta-video-thumb"), &mut report);
+
     let mut files: Vec<(PathBuf, u64, std::time::SystemTime)> = Vec::new();
     for e in fs::read_dir(&thumbs).map_err(|e| e.to_string())?.flatten() {
         let p = e.path();
@@ -216,7 +246,6 @@ fn trim_thumbs_inner(app: &AppHandle, max_bytes: u64) -> Result<TrimReport, Stri
     }
 
     let mut total: u64 = files.iter().map(|f| f.1).sum();
-    let mut report = TrimReport { removed_files: 0, freed: 0 };
 
     if total > max_bytes {
         files.sort_by_key(|f| f.2); // paling lama dulu
@@ -230,7 +259,10 @@ fn trim_thumbs_inner(app: &AppHandle, max_bytes: u64) -> Result<TrimReport, Stri
                 report.freed += size;
             }
         }
-        // Buang entri index yang thumbnail-nya sudah hilang.
+    }
+
+    // Buang entri index yang thumbnail-nya sudah hilang.
+    {
         let _g = INDEX_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let mut index = load_index(app);
         let before = index.len();
@@ -244,7 +276,6 @@ fn trim_thumbs_inner(app: &AppHandle, max_bytes: u64) -> Result<TrimReport, Stri
     // (0 jika pengguna meminta bersihkan semua).
     const BIG_LIMIT: u64 = 1024 * 1024 * 1024;
     let big_max = if max_bytes == 0 { 0 } else { BIG_LIMIT };
-    let root = cache_dir(app)?;
     trim_dir_lru(&root.join("screen"), big_max, &mut report);
     trim_dir_lru(&root.join("full"), big_max, &mut report);
 
