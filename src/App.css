@@ -5170,3 +5170,43 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   line-height: 1.5;
   color: var(--ink-secondary);
 }
+
+/* ---------- Panel samping: pilihan mode batal ---------- */
+.side-opts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.side-opt {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 9px 11px;
+  text-align: left;
+  letter-spacing: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  transition:
+    border-color var(--dur-fast) var(--ease),
+    background var(--dur-fast) var(--ease),
+    box-shadow var(--dur-fast) var(--ease);
+}
+.side-opt:hover:not(:disabled) { background: var(--surface-sunken); }
+.side-opt.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.side-opt-title { font-size: 12px; font-weight: 600; color: var(--ink); }
+.side-opt-desc {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--ink-secondary);
+}
+@media (prefers-reduced-motion: reduce) {
+  .side-opt { transition: none; }
+}

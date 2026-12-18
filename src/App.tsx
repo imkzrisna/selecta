@@ -2389,8 +2389,6 @@ function App() {
         confirmClear={cache.confirmClear}
         clearing={cache.clearing}
         onClearCache={cache.clearCache}
-        undoMode={undoMode}
-        onUndoMode={setUndoMode}
       />
     );
   }
@@ -2749,6 +2747,31 @@ function App() {
             <div className="side-card-title">Sumber</div>
             <div className="side-dest">
               <span className="side-dest-path mono">{sourceFolder}</span>
+            </div>
+          </div>
+
+          <div className="side-card">
+            <div className="side-card-title">Mode batal (⌘Z)</div>
+            <div className="side-opts" role="radiogroup" aria-label="Mode batal">
+              {(
+                [
+                  ["all", "Semua gerakan", "Lewati dan pilih"],
+                  ["queue", "Antrean saja", "Hanya yang dilewati"],
+                ] as const
+              ).map(([value, title, desc]) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={undoMode === value}
+                  className={`side-opt${undoMode === value ? " is-active" : ""}`}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => setUndoMode(value)}
+                >
+                  <span className="side-opt-title">{title}</span>
+                  <span className="side-opt-desc">{desc}</span>
+                </button>
+              ))}
             </div>
           </div>
         </aside>
