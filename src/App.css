@@ -5077,3 +5077,20 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .stack-sheet {
   filter: none !important;
 }
+
+/* ---------- Transisi masuk antar layar ----------
+   Hanya opacity: transform pada induk akan menggeser elemen fixed (tray, toast). */
+@keyframes screen-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.sorting-screen,
+.review-screen,
+.done-screen {
+  animation: screen-fade-in 240ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sorting-screen,
+  .review-screen,
+  .done-screen { animation: none !important; }
+}
