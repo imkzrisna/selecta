@@ -29,6 +29,7 @@ import SelectedTray from "./components/ui/SelectedTray";
 import { useCacheManager } from "./hooks/useCacheManager";
 import { TrayGlyph } from "./components/ui/Glyphs";
 import ZoomBadge from "./components/ui/ZoomBadge";
+import InspectOverlay from "./components/ui/InspectOverlay";
 import InfoPanel from "./components/ui/InfoPanel";
 import { DelayedSpinner } from "./components/ui/DelayedSpinner";
 import type {
@@ -166,6 +167,8 @@ function App() {
   // (null) walau exit pertama sudah berjalan. Ref ini dibaca/ditulis
   // langsung tanpa menunggu render, jadi tidak ada celah race sama sekali.
   const exitInProgress = useRef(false);
+  // true selama tombol Z ditahan (cek ketajaman): keputusan swipe dikunci.
+  const inspectRef = useRef(false);
   // Token + flag supaya failsafe/animationend lama tidak menutup exit baru.
   const exitToken = useRef(0);
   const exitActive = useRef(false);
@@ -1537,6 +1540,7 @@ function App() {
   const pressDir = useCallback(
     (dir: "left" | "right", repeat: boolean) => {
       const now = performance.now();
+      if (inspectRef.current) return;
       const last = dir === "left" ? lastLeftAt : lastRightAt;
       // Tahan tombol tidak mengulang; tap cepat tetap animasi penuh.
       const locked = isLockedRef.current();
@@ -1621,6 +1625,7 @@ function App() {
         return;
       }
       if (zoomPhoto) return;
+      if (inspectRef.current) return;
 
       if (e.key === "ArrowLeft") {
         e.preventDefault();
@@ -2201,9 +2206,63 @@ function App() {
 
   const cache = useCacheManager(stage);
 
+  // Cek ketajaman: tahan Z untuk melihat foto asli 1:1, lepas untuk kembali.
+  const [inspectSrc, setInspectSrc] = useState<string | null>(null);
+  useEffect(() => {
+    const close = () => {
+      inspectRef.current = false;
+      setInspectSrc(null);
+    };
+    if (stage !== "sorting") {
+      close();
+      return;
+    }
+    const down = (e: KeyboardEvent) => {
+      if (e.key !== "z" && e.key !== "Z") return;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+      const t = e.target as HTMLElement | null;
+      if (
+        t &&
+        (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)
+      )
+        return;
+      const cur = visibleQueue[0];
+      if (
+        !cur ||
+        cur.kind !== "image" ||
+        exitDir ||
+        zoomPhoto ||
+        fullViewPhoto ||
+        shortcutsOpen ||
+        isProcessing
+      )
+        return;
+      const url = frontFull.current.get(cur.path);
+      if (!url) {
+        pushToast("Foto asli belum siap, coba lagi sebentar.", "info", "inspect-wait", 1500);
+        return;
+      }
+      e.preventDefault();
+      inspectRef.current = true;
+      setInspectSrc(url);
+    };
+    const up = (e: KeyboardEvent) => {
+      if (e.key === "z" || e.key === "Z") close();
+    };
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", close);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", close);
+    };
+  }, [stage, visibleQueue, exitDir, zoomPhoto, fullViewPhoto, shortcutsOpen, isProcessing, pushToast]);
+
   const viewerOverlays = (
     <>
       <ZoomBadge percent={pinch.percent} />
+      {inspectSrc && <InspectOverlay src={inspectSrc} />}
       {fullViewPhoto && (
         <div
           className="photo-lightbox"
