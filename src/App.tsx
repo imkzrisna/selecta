@@ -2590,7 +2590,7 @@ function App() {
               </div>
 
               <div
-                className={`preview-box${isExiting ? " is-exiting" : ""}${burst ? " is-burst" : ""}${!isExiting && undoAnim?.kind === "from-back" ? " undo-back-active" : ""}`} style={{ ["--undo-ms" as string]: undoAnim?.ms ? `${undoAnim.ms}ms` : "420ms" } as React.CSSProperties}
+                className={`preview-box${isExiting ? " is-exiting" : ""}${burst ? " is-burst" : ""}${!isExiting && undoAnim ? " undo-back-active" : ""}`} style={{ ["--undo-ms" as string]: undoAnim?.ms ? `${undoAnim.ms}ms` : "420ms" } as React.CSSProperties}
               >
                 {/* sheets waiting underneath — back to front so the top photo lands last.
                   Pakai visibleQueue supaya konsisten dengan filter jenis media aktif. */}
