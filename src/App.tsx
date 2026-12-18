@@ -258,19 +258,6 @@ function App() {
       /* abaikan */
     }
   };
-  // --- Mode Banding (Compare Mode) ---
-  // referencePhoto = foto "patokan" di kotak kiri, statis selama mode aktif.
-  // Diaktifkan lewat ArrowDown (dari kartu current saat sorting biasa) atau
-  // klik foto di tray Selected. Dinonaktifkan lewat ArrowUp.
-  const [compareMode, setCompareMode] = useState(false);
-  const [referencePhoto, setReferencePhoto] = useState<PhotoEntry | null>(null);
-  // Kotak foto patokan TIDAK langsung tampil begitu compare mode aktif —
-  // yang muncul duluan cuma tombol bulat kecil di kiri. Klik tombol itu
-  // untuk membuka/menutup kotak patokan.
-  const [referenceBoxOpen, setReferenceBoxOpen] = useState(false);
-  // Lebar kotak patokan (kiri) dalam persen dari total lebar compare-stage.
-  // Diubah lewat drag pada resize handle di antara kotak kiri-kanan.
-  const [referenceWidthPct, setReferenceWidthPct] = useState(50);
   // Modal referensi lengkap semua keyboard shortcut, dibuka lewat tombol "?"
   // atau tombol keyboard "?" itu sendiri.
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -291,45 +278,6 @@ function App() {
   const [stackAspectRatios, setStackAspectRatios] = useState<
     Record<string, number>
   >({});
-  const [referenceAspectRatio, setReferenceAspectRatio] = useState<
-    number | null
-  >(null);
-
-  useEffect(() => {
-    setReferenceAspectRatio(null); // reset — menunggu patokan baru selesai load
-  }, [referencePhoto]);
-  const compareStageRef = useRef<HTMLDivElement>(null);
-  const isResizingCompare = useRef(false);
-  const resizeRafId = useRef<number | null>(null);
-
-  // --- Resize kotak patokan (drag divider antara kiri-kanan) ---
-  const onResizePointerDown = useCallback((e: React.PointerEvent) => {
-    e.preventDefault();
-    isResizingCompare.current = true;
-    (e.target as Element).setPointerCapture?.(e.pointerId);
-  }, []);
-
-  const onResizePointerMove = useCallback((e: React.PointerEvent) => {
-    if (!isResizingCompare.current || !compareStageRef.current) return;
-    const clientX = e.clientX;
-    if (resizeRafId.current) return;
-    resizeRafId.current = requestAnimationFrame(() => {
-      resizeRafId.current = null;
-      if (!compareStageRef.current) return;
-      const rect = compareStageRef.current.getBoundingClientRect();
-      const pct = ((clientX - rect.left) / rect.width) * 100;
-      setReferenceWidthPct(Math.min(75, Math.max(25, pct)));
-    });
-  }, []);
-
-  const onResizePointerUp = useCallback((e: React.PointerEvent) => {
-    if (resizeRafId.current) {
-      cancelAnimationFrame(resizeRafId.current);
-      resizeRafId.current = null;
-    }
-    isResizingCompare.current = false;
-    (e.target as Element).releasePointerCapture?.(e.pointerId);
-  }, []);
   const [trayOpen, setTrayOpen] = useState(false);
   const trayRef = useRef<HTMLDivElement>(null);
 
@@ -1681,19 +1629,6 @@ function App() {
       } else if (e.key === "ArrowRight") {
         e.preventDefault();
         pressDir("right", e.repeat);
-      } else if (e.key === "ArrowDown" && cmdOrCtrl) {
-        e.preventDefault();
-        if (!compareMode && visibleQueue[0] && exitDir === null) {
-          setReferencePhoto(visibleQueue[0]);
-          setCompareMode(true);
-        }
-      } else if (e.key === "ArrowUp" && cmdOrCtrl) {
-        e.preventDefault();
-        if (compareMode) {
-          setCompareMode(false);
-          setReferencePhoto(null);
-          setReferenceBoxOpen(false);
-        }
       } else if ((e.key === "z" || e.key === "Z") && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
         undoHeld.current = e.repeat;
@@ -1732,7 +1667,6 @@ function App() {
     handleUndo,
     toggleImmersive,
     immersive,
-    compareMode,
     visibleQueue,
     exitDir,
     shortcutsOpen,
@@ -2545,92 +2479,7 @@ function App() {
 
       <div className="sorting-layout">
         <div className="sorting-main">
-          <div
-            ref={compareStageRef}
-            className={`compare-stage${compareMode ? " compare-mode" : ""}`}
-            onPointerMove={compareMode ? onResizePointerMove : undefined}
-            onPointerUp={compareMode ? onResizePointerUp : undefined}
-            onPointerLeave={compareMode ? onResizePointerUp : undefined}
-          >
-            {compareMode && referencePhoto && (
-              <button
-                type="button"
-                className="reference-peek-toggle"
-                onClick={() => setReferenceBoxOpen((v) => !v)}
-                title={
-                  referenceBoxOpen
-                    ? "Sembunyikan foto patokan"
-                    : "Tampilkan foto patokan"
-                }
-                aria-expanded={referenceBoxOpen}
-                aria-label={
-                  referenceBoxOpen
-                    ? "Sembunyikan foto patokan"
-                    : "Tampilkan foto patokan"
-                }
-              >
-                <span aria-hidden="true">{referenceBoxOpen ? "‹" : "›"}</span>
-              </button>
-            )}
-            {compareMode && referencePhoto && referenceBoxOpen && (
-              <>
-                <div
-                  className="compare-reference"
-                  style={{ flex: `0 0 ${referenceWidthPct}%` }}
-                >
-                  <div className="compare-reference-box">
-                    <div
-                      className="compare-reference-photo"
-                      style={
-                        referenceAspectRatio
-                          ? { aspectRatio: `${referenceAspectRatio}` }
-                          : undefined
-                      }
-                    >
-                      {referencePhoto.kind === "pdf" ? (
-                        <PdfViewer
-                          path={referencePhoto.path}
-                          compact
-                          onDimensionsChange={setReferenceAspectRatio}
-                        />
-                      ) : referencePhoto.kind === "video" ? (
-                        <VideoViewer
-                          path={referencePhoto.path}
-                          compact
-                          onDimensionsChange={setReferenceAspectRatio}
-                        />
-                      ) : (
-                        <img
-                          src={
-                            previewCache.current.get(referencePhoto.path) ?? ""
-                          }
-                          alt={referencePhoto.name}
-                          className="preview-img"
-                          draggable={false}
-                          onLoad={(e) => {
-                            const img = e.currentTarget;
-                            if (img.naturalWidth && img.naturalHeight) {
-                              setReferenceAspectRatio(
-                                img.naturalWidth / img.naturalHeight,
-                              );
-                            }
-                          }}
-                        />
-                      )}
-                    </div>
-                  </div>
-                </div>
-                <div
-                  className="compare-resize-handle"
-                  onPointerDown={onResizePointerDown}
-                  role="separator"
-                  aria-orientation="vertical"
-                  aria-label="Geser untuk mengubah lebar kotak patokan"
-                >
-                  <span className="compare-resize-grip" aria-hidden="true" />
-                </div>
-              </>
-            )}
+          <div className="compare-stage">
             <div className="filmstrip">
               <div className="sprocket-row" aria-hidden="true">
                 {Array.from({ length: 16 }).map((_, i) => (
