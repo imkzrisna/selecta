@@ -9,8 +9,8 @@ export const CARD_POP_IN_MS = 380;
 // exit-to-selected di App.css). Dipusatkan di sini supaya HOLD_EXIT_MS
 // (ditambahkan di step berikutnya) tidak perlu hardcode terpisah.
 export const NORMAL_EXIT_MS: Record<"left" | "right", number> = {
-  left: 460,
-  right: 380,
+  left: 400,
+  right: 400,
 };
 
 // Mode burst (← ditahan / ditekan beruntun): animasi dipersingkat.
@@ -31,9 +31,9 @@ export const BURST_MIN_MS = 65; // durasi exit tercepat saat burst panjang
 export const BURST_RAMP = 14; // jumlah kartu sampai kecepatan maksimum
 
 // Durasi animasi undo — HARUS sama dengan App.css (.undo-from-back / .undo-from-tray).
-export const UNDO_BACK_MS = 420;
+export const UNDO_BACK_MS = 400;
 
-export const UNDO_TRAY_MS = 460;
+export const UNDO_TRAY_MS = 400;
 
 export const burstExitMs = (n: number) =>
   Math.round(

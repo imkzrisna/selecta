@@ -1187,7 +1187,7 @@ function App() {
       window.setTimeout(() => {
         setTrayBump(true);
         window.setTimeout(() => setTrayBump(false), 260);
-      }, 260);
+      }, 300);
     },
     [recordHistory],
   );
