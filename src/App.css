@@ -5145,3 +5145,28 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     undo-from-tray-arc var(--undo-ms, var(--motion-ms)) linear backwards,
     undo-fade-in calc(var(--undo-ms, var(--motion-ms)) * 0.3) linear backwards;
 }
+
+/* ---------- Setup: pilihan mode batal ---------- */
+.setup-undo {
+  width: 100%;
+  max-width: 420px;
+  margin-top: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+}
+.setup-undo-label {
+  font-size: 11px;
+  color: var(--muted);
+}
+.setup-undo .segmented { display: flex; }
+.setup-undo .segmented-opt {
+  flex: 1;
+  justify-content: center;
+}
+.setup-undo-hint {
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+}

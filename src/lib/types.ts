@@ -24,3 +24,6 @@ export type Toast = {
   ttl?: number;
   n?: number;
 };
+
+// "all": undo membatalkan lewati dan pilih. "queue": undo hanya mengembalikan foto yang dilewati.
+export type UndoMode = "all" | "queue";

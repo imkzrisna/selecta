@@ -40,6 +40,7 @@ import type {
   HistoryEntry,
   Toast,
   ToastKind,
+  UndoMode,
 } from "./lib/types";
 import {
   seededOffset,
@@ -238,6 +239,26 @@ function App() {
   // Selected-photos list (most recent first) backing the tray dropdown,
   // plus whether that dropdown is currently open.
   const [selectedPhotos, setSelectedPhotos] = useState<PhotoEntry[]>([]);
+  const selectedPhotosRef = useRef<PhotoEntry[]>([]);
+  selectedPhotosRef.current = selectedPhotos;
+  // Mode undo: "all" membatalkan lewati + pilih, "queue" hanya yang dilewati.
+  const [undoMode, setUndoModeState] = useState<UndoMode>(() => {
+    try {
+      return localStorage.getItem("selecta.undoMode") === "queue" ? "queue" : "all";
+    } catch {
+      return "all";
+    }
+  });
+  const undoModeRef = useRef<UndoMode>(undoMode);
+  undoModeRef.current = undoMode;
+  const setUndoMode = (m: UndoMode) => {
+    setUndoModeState(m);
+    try {
+      localStorage.setItem("selecta.undoMode", m);
+    } catch {
+      /* abaikan */
+    }
+  };
   // --- Mode Banding (Compare Mode) ---
   // referencePhoto = foto "patokan" di kotak kiri, statis selama mode aktif.
   // Diaktifkan lewat ArrowDown (dari kartu current saat sorting biasa) atau
@@ -1194,8 +1215,37 @@ function App() {
 
   // --- Undo keputusan terakhir (reject: urutan; select: batal tandai) ---
   const handleUndo = useCallback(() => {
-    const last = history.current[history.current.length - 1];
-    if (!last || isProcessing || exitDir) return;
+    // Mode "queue": cari lewati terakhir yang fotonya masih di antrean.
+    let at = history.current.length - 1;
+    if (undoModeRef.current === "queue") {
+      const sel = new Set(selectedPhotosRef.current.map((p) => p.path));
+      while (
+        at >= 0 &&
+        !(
+          history.current[at].type === "reject" &&
+          !sel.has(history.current[at].photo.path)
+        )
+      )
+        at--;
+    }
+    const last = history.current[at];
+    if (!last) {
+      if (
+        undoModeRef.current === "queue" &&
+        history.current.length > 0 &&
+        !isProcessing &&
+        !exitDir
+      ) {
+        pushToast(
+          "Mode batal hanya mengembalikan foto yang dilewati, belum ada yang bisa dibatalkan.",
+          "info",
+          "undo-queue-empty",
+          2500,
+        );
+      }
+      return;
+    }
+    if (isProcessing || exitDir) return;
     if (exitInProgress.current) return;
     // Buang tekanan burst yang masih menunggu supaya tidak menambah
     // keputusan baru setelah undo.
@@ -1214,7 +1264,7 @@ function App() {
         });
       }
     }
-    history.current = history.current.slice(0, -1);
+    history.current = history.current.filter((_, i) => i !== at);
     setCanUndo(history.current.length > 0);
     setUndoFlash(true);
     window.setTimeout(() => setUndoFlash(false), 320);
@@ -1233,7 +1283,7 @@ function App() {
       last.photo,
       ...prev.filter((p) => p.path !== last.photo.path),
     ]);
-  }, [isProcessing, exitDir, startUndoAnim]);
+  }, [isProcessing, exitDir, startUndoAnim, pushToast]);
 
   useEffect(() => {
     const up = (e: KeyboardEvent) => {
@@ -2339,6 +2389,8 @@ function App() {
         confirmClear={cache.confirmClear}
         clearing={cache.clearing}
         onClearCache={cache.clearCache}
+        undoMode={undoMode}
+        onUndoMode={setUndoMode}
       />
     );
   }

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { FolderGlyph } from "../ui/Glyphs";
+import type { UndoMode } from "../../lib/types";
 
 type Props = {
   toasts: ReactNode;
@@ -10,6 +11,8 @@ type Props = {
   confirmClear: boolean;
   clearing: boolean;
   onClearCache: () => void;
+  undoMode: UndoMode;
+  onUndoMode: (m: UndoMode) => void;
 };
 
 const fmtSize = (b: number) =>
@@ -53,6 +56,34 @@ export default function SetupScreen(p: Props) {
       <button className="primary" disabled={!ready} onClick={p.onStart}>
         {ready ? "Mulai Sortir" : "Pilih folder sumber dulu"}
       </button>
+
+      <div className="setup-undo">
+        <span className="setup-undo-label">Mode batal (⌘Z)</span>
+        <div className="segmented" role="radiogroup" aria-label="Mode batal">
+          {(
+            [
+              ["all", "Semua gerakan"],
+              ["queue", "Antrean saja"],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              role="radio"
+              aria-checked={p.undoMode === value}
+              className={`segmented-opt${p.undoMode === value ? " is-active" : ""}`}
+              onClick={() => p.onUndoMode(value)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <span className="setup-undo-hint">
+          {p.undoMode === "all"
+            ? "Membatalkan gerakan terakhir, baik lewati maupun pilih."
+            : "Hanya mengembalikan foto yang dilewati. Foto terpilih dikeluarkan lewat daftar Terpilih."}
+        </span>
+      </div>
 
       <div className="setup-keys">
         <span><kbd>←</kbd> lewati</span>
