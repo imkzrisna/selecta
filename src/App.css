@@ -5094,3 +5094,6 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .review-screen,
   .done-screen { animation: none !important; }
 }
+
+/* Gambar yang baru siap setelah spinner: fade sedikit lebih lembut. */
+.preview-img.is-fade-in { animation-duration: 200ms; }

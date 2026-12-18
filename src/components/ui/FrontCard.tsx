@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import type { Dispatch, MutableRefObject, RefObject, SetStateAction } from "react";
 import PdfViewer from "../media/PdfViewer";
 import VideoViewer from "../media/VideoViewer";
@@ -50,6 +51,18 @@ export default function FrontCard(p: Props) {
   } = p;
   const STACK_DEPTH = p.stackDepth;
   const handleExitAnimationEnd = p.onExitAnimationEnd;
+  // Ingat foto mana yang sempat menampilkan spinner: hanya foto itu yang
+  // dimunculkan dengan fade, supaya foto yang sudah siap tidak ikut berkedip.
+  const waitedFor = useRef<string | null>(null);
+  if (
+    current &&
+    current.kind === "image" &&
+    !frontSrc &&
+    !(failedPreviews.current.has(current.path) && !frontFull.current.has(current.path))
+  ) {
+    waitedFor.current = current.path;
+  }
+  const waited = frontWaited || (!!current && waitedFor.current === current.path);
   const drag = useCardDrag(!isExiting && !pinch.zoomed);
   return (
                     <div
@@ -202,7 +215,7 @@ export default function FrontCard(p: Props) {
                           <img
                             src={frontSrc}
                             alt={current?.name}
-                            className={"preview-img" + (frontWaited ? " is-fade-in" : "")}
+                            className={"preview-img" + (waited ? " is-fade-in" : "")}
                             draggable={false}
                             onLoad={(e) => {
                               const img = e.currentTarget;
