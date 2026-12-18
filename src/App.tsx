@@ -1562,15 +1562,14 @@ function App() {
           notified: false,
           toastAt: now,
         };
-        pushToast(`Foto ${h.from} sampai ${h.to} sedang disiapkan. Posisimu aman di foto ${h.at}.${nudgeN.current >= 5 ? " Tombol aktif otomatis setelah selesai." : ""}`, "warn", "batch-press", 20000, { title: nudgeN.current >= 5 ? "Tombol dikunci sementara" : "Tunggu sebentar, belum ada yang terlewat" });
+        pushToast(`Foto ${h.from} sampai ${h.to} sedang disiapkan. Posisimu aman di foto ${h.at}.`, "wait", "batch-start", 20000, { title: "Menyiapkan batch berikutnya" });
       }
       if (h) {
         lastPressAt.current = now;
         nudgeN.current += 1;
-        window.requestAnimationFrame(() => shakeToast(nudgeN.current));
         if (locked && now - h.toastAt > 250 && nudgeN.current <= 5) {
           h.toastAt = now;
-          pushToast(`Foto ${h.from} sampai ${h.to} sedang disiapkan. Posisimu aman di foto ${h.at}.${nudgeN.current >= 5 ? " Tombol aktif otomatis setelah selesai." : ""}`, "warn", "batch-press", 20000, { title: nudgeN.current >= 5 ? "Tombol dikunci sementara" : "Tunggu sebentar, belum ada yang terlewat" });
+          pushToast(`Foto ${h.from} sampai ${h.to} sedang disiapkan. Posisimu aman di foto ${h.at}.`, "wait", "batch-start", 20000, { title: "Menyiapkan batch berikutnya" });
         }
         return;
       }
