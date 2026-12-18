@@ -2745,18 +2745,10 @@ function App() {
           <div className="side-card">
             <div className="side-card-title">Status</div>
             <div className="stat-row">
-              <span className="stat-row-label">Posisi</span>
+              <span className="stat-row-label">Nomor foto</span>
               <span className="stat-row-value mono">
                 {origIdx.current.get(current?.path ?? "") ?? 0} / {totalLoaded}
               </span>
-            </div>
-            <div className="stat-row">
-              <span className="stat-row-label">Terpilih</span>
-              <span className="stat-row-value is-accent mono">{selectedCount}</span>
-            </div>
-            <div className="stat-row">
-              <span className="stat-row-label">Sisa</span>
-              <span className="stat-row-value mono">{queue.length}</span>
             </div>
             <div className="stat-row">
               <span className="stat-row-label">Batch</span>
@@ -2772,7 +2764,12 @@ function App() {
           <div className="side-card">
             <div className="side-card-title">Sumber</div>
             <div className="side-dest">
-              <span className="side-dest-path mono">{sourceFolder}</span>
+              <span className="side-dest-name">
+                {sourceFolder.split(/[\\/]/).filter(Boolean).pop() ?? sourceFolder}
+              </span>
+              <span className="side-dest-path mono" title={sourceFolder}>
+                {sourceFolder}
+              </span>
             </div>
           </div>
 
