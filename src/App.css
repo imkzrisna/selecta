@@ -5210,3 +5210,28 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
   .side-opt { transition: none; }
 }
+
+/* ---------- Panel samping: kartu Status ---------- */
+.side-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.side-status i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.side-status.is-ok { color: var(--selected); }
+.side-status.is-busy { color: #c98a1b; }
+.side-status.is-busy i { animation: status-blink 1.2s ease-in-out infinite; }
+@keyframes status-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .side-status.is-busy i { animation: none; }
+}

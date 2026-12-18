@@ -18,7 +18,6 @@ import ShortcutsModal from "./components/ui/ShortcutsModal";
 import SortingTopBar from "./components/ui/SortingTopBar";
 import SortingControls from "./components/ui/SortingControls";
 import BackStack from "./components/ui/BackStack";
-import DebugBadge from "./components/ui/DebugBadge";
 import FrontCard from "./components/ui/FrontCard";
 import ExportScreen from "./components/screens/ExportScreen";
 import SetupScreen from "./components/screens/SetupScreen";
@@ -2744,6 +2743,33 @@ function App() {
 
         <aside className="side-panel">
           <div className="side-card">
+            <div className="side-card-title">Status</div>
+            <div className="stat-row">
+              <span className="stat-row-label">Posisi</span>
+              <span className="stat-row-value mono">
+                {origIdx.current.get(current?.path ?? "") ?? 0} / {totalLoaded}
+              </span>
+            </div>
+            <div className="stat-row">
+              <span className="stat-row-label">Terpilih</span>
+              <span className="stat-row-value is-accent mono">{selectedCount}</span>
+            </div>
+            <div className="stat-row">
+              <span className="stat-row-label">Sisa</span>
+              <span className="stat-row-value mono">{queue.length}</span>
+            </div>
+            <div className="stat-row">
+              <span className="stat-row-label">Batch</span>
+              <span
+                className={`side-status ${nextNotReady || !!holdRef.current ? "is-busy" : "is-ok"}`}
+              >
+                <i aria-hidden="true" />
+                {nextNotReady || !!holdRef.current ? "Menyiapkan" : "Lancar"}
+              </span>
+            </div>
+          </div>
+
+          <div className="side-card">
             <div className="side-card-title">Sumber</div>
             <div className="side-dest">
               <span className="side-dest-path mono">{sourceFolder}</span>
@@ -2797,15 +2823,6 @@ function App() {
       )}
 
       {infoOpen && visibleQueue[0] && <InfoPanel photo={visibleQueue[0]} />}
-
-      <DebugBadge
-        pos={origIdx.current.get(current?.path ?? "") ?? 0}
-        total={totalLoaded}
-        approved={batchOk.current.size}
-        ready={previewCache.current.size}
-        locked={isLockedRef.current()}
-        hold={!!holdRef.current}
-      />
 
       {viewerOverlays}
 
