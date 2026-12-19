@@ -51,6 +51,7 @@ import {
   shapeRatio,
 } from "./lib/utils";
 import { sortPhotos } from "./lib/sortPhotos";
+import SideQuickMenu from "./components/ui/SideQuickMenu";
 import PdfViewer from "./components/media/PdfViewer";
 import VideoViewer from "./components/media/VideoViewer";
 import ImageZoomViewer from "./components/media/ImageZoomViewer";
@@ -2629,6 +2630,12 @@ function App() {
         </div>
 
         <aside className="side-panel">
+          <SideQuickMenu
+            sortMode={sortMode}
+            onSortMode={changeSortMode}
+            undoMode={undoMode}
+            onUndoMode={setUndoMode}
+          />
           <div className="side-card">
             <div className="side-card-title">Status</div>
             <div className="stat-row">
@@ -2660,57 +2667,6 @@ function App() {
             </div>
           </div>
 
-          <div className="side-card">
-            <div className="side-card-title">Urutan foto</div>
-            <div className="side-opts is-grid" role="radiogroup" aria-label="Urutan foto">
-              {(
-                [
-                  ["newest", "Terbaru"],
-                  ["oldest", "Terlama"],
-                  ["name", "Nama"],
-                  ["size", "Ukuran"],
-                ] as const
-              ).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  role="radio"
-                  aria-checked={sortMode === value}
-                  className={`side-opt is-compact${sortMode === value ? " is-active" : ""}`}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => changeSortMode(value)}
-                >
-                  <span className="side-opt-title">{label}</span>
-                </button>
-              ))}
-            </div>
-            <span className="side-opt-hint">Berlaku untuk foto yang belum diputuskan.</span>
-          </div>
-
-          <div className="side-card">
-            <div className="side-card-title">Mode batal (⌘Z)</div>
-            <div className="side-opts" role="radiogroup" aria-label="Mode batal">
-              {(
-                [
-                  ["all", "Semua gerakan", "Lewati dan pilih"],
-                  ["queue", "Antrean saja", "Hanya yang dilewati"],
-                ] as const
-              ).map(([value, title, desc]) => (
-                <button
-                  key={value}
-                  type="button"
-                  role="radio"
-                  aria-checked={undoMode === value}
-                  className={`side-opt${undoMode === value ? " is-active" : ""}`}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => setUndoMode(value)}
-                >
-                  <span className="side-opt-title">{title}</span>
-                  <span className="side-opt-desc">{desc}</span>
-                </button>
-              ))}
-            </div>
-          </div>
         </aside>
       </div>
 
