@@ -572,6 +572,64 @@ fn move_file(src: &str, dst: &Path) -> Result<(), String> {
     fs::remove_file(src).map_err(|e| e.to_string())
 }
 
+// Bandingkan dua aliran data sampai habis. Err berisi alasan kalau berbeda.
+fn streams_equal<A: std::io::Read, B: std::io::Read>(a: &mut A, b: &mut B) -> Result<(), String> {
+    let mut ba = vec![0u8; 256 * 1024];
+    let mut bb = vec![0u8; 256 * 1024];
+    loop {
+        let na = read_full(a, &mut ba)?;
+        let nb = read_full(b, &mut bb)?;
+        if na != nb || ba[..na] != bb[..nb] {
+            return Err("isi berbeda dari file asli".into());
+        }
+        if na == 0 {
+            return Ok(());
+        }
+    }
+}
+
+fn read_full<R: std::io::Read>(r: &mut R, buf: &mut [u8]) -> Result<usize, String> {
+    let mut n = 0;
+    while n < buf.len() {
+        match r.read(&mut buf[n..]) {
+            Ok(0) => break,
+            Ok(k) => n += k,
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(e) => return Err(e.to_string()),
+        }
+    }
+    Ok(n)
+}
+
+// Baca ulang ZIP dan cocokkan tiap entri dengan file aslinya (urutan sama dengan `moves`).
+fn verify_zip(zip_path: &Path, moves: &[(String, String)]) -> Vec<Result<(), String>> {
+    let fail_all = |msg: String| -> Vec<Result<(), String>> {
+        moves.iter().map(|_| Err(msg.clone())).collect()
+    };
+    let file = match fs::File::open(zip_path) {
+        Ok(f) => f,
+        Err(e) => return fail_all(format!("ZIP tidak bisa dibuka: {}", e)),
+    };
+    let mut ar = match zip::ZipArchive::new(file) {
+        Ok(a) => a,
+        Err(e) => return fail_all(format!("ZIP tidak terbaca: {}", e)),
+    };
+    moves
+        .iter()
+        .map(|(src, entry_name)| -> Result<(), String> {
+            let mut entry = ar
+                .by_name(entry_name)
+                .map_err(|e| format!("entri tidak ditemukan: {}", e))?;
+            let want = fs::metadata(src).map_err(|e| e.to_string())?.len();
+            if entry.size() != want {
+                return Err(format!("ukuran berbeda ({} vs {})", entry.size(), want));
+            }
+            let mut orig = fs::File::open(src).map_err(|e| e.to_string())?;
+            streams_equal(&mut entry, &mut orig)
+        })
+        .collect()
+}
+
 #[tauri::command]
 fn export_files(
     app: AppHandle,
@@ -648,12 +706,41 @@ fn export_files(
             }
         }
         writer.finish().map_err(|e| e.to_string())?;
-        // ZIP sudah jadi: hapus file asli (konsep pindah).
-        for src in &zipped {
-            if let Err(e) = fs::remove_file(src) {
-                failed.push(format!("{}: gagal menghapus asli: {}", src, e));
+        // ZIP sudah jadi. Baca ulang dan bandingkan dengan file asli SEBELUM
+        // menghapus apa pun; yang tidak lolos tetap dipertahankan.
+        let verified = verify_zip(&zip_path, &moves);
+        let mut keep: Vec<bool> = Vec::with_capacity(moves.len());
+        for (i, (src, _)) in moves.iter().enumerate() {
+            match &verified[i] {
+                Ok(()) => {
+                    keep.push(true);
+                    if let Err(e) = fs::remove_file(src) {
+                        failed.push(format!("{}: gagal menghapus asli: {}", src, e));
+                    }
+                }
+                Err(e) => {
+                    keep.push(false);
+                    ok = ok.saturating_sub(1);
+                    failed.push(format!(
+                        "{}: verifikasi ZIP gagal, file asli dipertahankan ({})",
+                        src, e
+                    ));
+                }
             }
         }
+        // Yang tidak lolos tidak boleh masuk log undo.
+        let mut idx = 0;
+        moves.retain(|_| {
+            let k = keep[idx];
+            idx += 1;
+            k
+        });
+        let mut idx = 0;
+        mtimes.retain(|_| {
+            let k = keep[idx];
+            idx += 1;
+            k
+        });
         output = zip_path.to_string_lossy().to_string();
         zip_out = Some(output.clone());
     } else {
@@ -749,7 +836,20 @@ fn undo_last_export(app: AppHandle) -> Result<UndoResult, String> {
                         .map_err(|e| e.to_string())?;
                         let out = dest_for(orig);
                         let mut f = fs::File::create(&out).map_err(|e| e.to_string())?;
-                        std::io::copy(&mut entry, &mut f).map_err(|e| e.to_string())?;
+                        let want = entry.size();
+                        let copied = match std::io::copy(&mut entry, &mut f) {
+                            Ok(n) => n,
+                            Err(e) => {
+                                drop(f);
+                                let _ = fs::remove_file(&out);
+                                return Err(e.to_string());
+                            }
+                        };
+                        if copied != want {
+                            drop(f);
+                            let _ = fs::remove_file(&out);
+                            return Err("ukuran hasil pemulihan tidak cocok".into());
+                        }
                         if let Some(&secs) = mtimes.get(i) {
                             if secs > 0 {
                                 let _ = f.set_modified(
