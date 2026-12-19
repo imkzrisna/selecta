@@ -2638,25 +2638,6 @@ function App() {
             onUndoMode={setUndoMode}
           />
           <div className="side-card">
-            <div className="side-card-title">Status</div>
-            <div className="stat-row">
-              <span className="stat-row-label">Nomor foto</span>
-              <span className="stat-row-value mono">
-                {origIdx.current.get(current?.path ?? "") ?? 0} / {totalLoaded}
-              </span>
-            </div>
-            <div className="stat-row">
-              <span className="stat-row-label">Batch</span>
-              <span
-                className={`side-status ${nextNotReady || !!holdRef.current ? "is-busy" : "is-ok"}`}
-              >
-                <i aria-hidden="true" />
-                {nextNotReady || !!holdRef.current ? "Menyiapkan" : "Lancar"}
-              </span>
-            </div>
-          </div>
-
-          <div className="side-card">
             <div className="side-card-title">Sumber</div>
             <div className="side-dest">
               <span className="side-dest-name">
@@ -2684,6 +2665,21 @@ function App() {
         handleRemoveSelected={handleRemoveSelected}
         isProcessing={isProcessing}
       />
+
+      {!immersive && (
+        <button
+          type="button"
+          className="finish-fab"
+          onClick={finishSorting}
+          disabled={isProcessing}
+          aria-label="Selesai, lanjut ke review"
+          title={selectedCount > 0 ? `Selesai: review ${selectedCount} foto terpilih` : "Selesai"}
+        >
+          <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M6 3.5 10.5 8 6 12.5" />
+          </svg>
+        </button>
+      )}
 
       {/* PDF full viewer — dibuka dari tombol "Lihat PDF" */}
       {shortcutsOpen && (

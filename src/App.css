@@ -5576,3 +5576,59 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
   .toast-stack .toast-close { transition: none; }
 }
+
+/* =====================================================
+   Layout sorting sesuai wireframe (layar lebar)
+   ===================================================== */
+.finish-fab { display: none; }
+
+@media (min-width: 1201px) {
+  /* Top bar: tanpa teks "terpilih", Selesai pindah ke lingkaran di kanan bawah */
+  .sorting-screen:not(.immersive) .top-bar-mid { display: none; }
+  .sorting-screen:not(.immersive) .top-bar-actions > button:not(.ghost-btn):not(.help-btn) {
+    display: none;
+  }
+
+  /* Panel kanan: tombol ikon di atas, Sumber sejajar dengan tepi atas foto */
+  .sorting-screen:not(.immersive) .side-panel {
+    width: 252px;
+    padding-top: 0;
+    padding-bottom: 76px;
+  }
+
+  /* Baris bawah: [ Terpilih ] ( › ) */
+  .sorting-screen:not(.immersive) .selected-tray {
+    right: calc(max(32px, (100vw - 1400px) / 2 + 32px) + 56px);
+  }
+  .finish-fab {
+    position: fixed;
+    bottom: 20px;
+    right: max(32px, calc((100vw - 1400px) / 2 + 32px));
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    border: 1px solid var(--accent);
+    background: var(--accent);
+    color: var(--accent-ink);
+    box-shadow: var(--shadow-md);
+    z-index: 40;
+    transition:
+      background var(--dur-fast) var(--ease),
+      border-color var(--dur-fast) var(--ease),
+      transform var(--dur-fast) var(--ease);
+  }
+  .finish-fab:hover:not(:disabled) {
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
+  }
+  .finish-fab:active:not(:disabled) { transform: scale(0.94); }
+  .finish-fab svg { transition: transform 160ms var(--ease); }
+  .finish-fab:hover:not(:disabled) svg { transform: translateX(2px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .finish-fab, .finish-fab svg { transition: none; }
+}
