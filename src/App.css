@@ -5233,3 +5233,22 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .roll-in, .roll-out { animation: none !important; }
   .roll-out { display: none; }
 }
+
+/* ---------- Panel samping: pilihan urutan foto (2 kolom) ---------- */
+.side-opts.is-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.side-opt.is-compact {
+  align-items: center;
+  padding: 7px 6px;
+}
+.side-opt.is-compact .side-opt-title { font-size: 12px; }
+.side-opt-hint {
+  display: block;
+  margin-top: 8px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--ink-secondary);
+}

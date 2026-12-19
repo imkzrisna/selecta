@@ -50,6 +50,7 @@ import {
   longKindOf,
   shapeRatio,
 } from "./lib/utils";
+import { sortPhotos } from "./lib/sortPhotos";
 import PdfViewer from "./components/media/PdfViewer";
 import VideoViewer from "./components/media/VideoViewer";
 import ImageZoomViewer from "./components/media/ImageZoomViewer";
@@ -262,6 +263,8 @@ function App() {
   });
   const sortModeRef = useRef<SortMode>(sortMode);
   sortModeRef.current = sortMode;
+  // Tanggal ubah per file, dipakai saat urutan diganti di tengah sortir.
+  const fileMods = useRef<Map<string, number>>(new Map());
   const setSortMode = (m: SortMode) => {
     setSortModeState(m);
     try {
@@ -375,6 +378,22 @@ function App() {
     },
     [],
   );
+
+  // Ganti urutan di tengah sortir: hanya foto yang belum diputuskan yang disusun ulang.
+  const changeSortMode = (m: SortMode) => {
+    if (m === sortModeRef.current) return;
+    setSortMode(m);
+    if (stage !== "sorting" || queue.length === 0) return;
+    const next = sortPhotos(queue, m, fileSizes.current, fileMods.current);
+    // Nomor foto mengikuti urutan baru, dilanjutkan dari foto yang sudah diputuskan.
+    const base = totalLoaded - queue.length;
+    next.forEach((p, i) => origIdx.current.set(p.path, base + i + 1));
+    holdRef.current = null;
+    batchToastKey.current = 0;
+    setQueue(next);
+    const label = { newest: "Terbaru", oldest: "Terlama", name: "Nama", size: "Ukuran" }[m];
+    pushToast(`Urutan foto: ${label}.`, "info", "sort-mode", 1800);
+  };
 
   // --- Pilih folder sumber foto ---
   const pickSourceFolder = async () => {
@@ -559,22 +578,8 @@ function App() {
         );
         fileSizes.current = new Map(meta.map((m) => [m.path, m.size]));
         const mod = new Map(meta.map((m) => [m.path, m.modified]));
-        const mode = sortModeRef.current;
-        const byName = (a: PhotoEntry, b: PhotoEntry) =>
-          a.name.localeCompare(b.name, undefined, {
-            numeric: true,
-            sensitivity: "base",
-          });
-        photos = [...listed].sort((a, b) => {
-          if (mode === "name") return byName(a, b);
-          if (mode === "size")
-            return (
-              (fileSizes.current.get(b.path) ?? 0) -
-                (fileSizes.current.get(a.path) ?? 0) || byName(a, b)
-            );
-          const d = (mod.get(b.path) ?? 0) - (mod.get(a.path) ?? 0);
-          return (mode === "oldest" ? -d : d) || byName(a, b);
-        });
+        fileMods.current = mod;
+        photos = sortPhotos(listed, sortModeRef.current, fileSizes.current, mod);
       } catch (e) {
         console.warn("Gagal mengurutkan berdasarkan tanggal:", e);
       }
@@ -2355,8 +2360,6 @@ function App() {
         confirmClear={cache.confirmClear}
         clearing={cache.clearing}
         onClearCache={cache.clearCache}
-        sortMode={sortMode}
-        onSortMode={setSortMode}
       />
     );
   }
@@ -2655,6 +2658,33 @@ function App() {
                 {sourceFolder}
               </span>
             </div>
+          </div>
+
+          <div className="side-card">
+            <div className="side-card-title">Urutan foto</div>
+            <div className="side-opts is-grid" role="radiogroup" aria-label="Urutan foto">
+              {(
+                [
+                  ["newest", "Terbaru"],
+                  ["oldest", "Terlama"],
+                  ["name", "Nama"],
+                  ["size", "Ukuran"],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={sortMode === value}
+                  className={`side-opt is-compact${sortMode === value ? " is-active" : ""}`}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => changeSortMode(value)}
+                >
+                  <span className="side-opt-title">{label}</span>
+                </button>
+              ))}
+            </div>
+            <span className="side-opt-hint">Berlaku untuk foto yang belum diputuskan.</span>
           </div>
 
           <div className="side-card">

@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { FolderGlyph } from "../ui/Glyphs";
-import type { SortMode } from "../../lib/types";
 
 type Props = {
   toasts: ReactNode;
@@ -11,8 +10,6 @@ type Props = {
   confirmClear: boolean;
   clearing: boolean;
   onClearCache: () => void;
-  sortMode: SortMode;
-  onSortMode: (m: SortMode) => void;
 };
 
 const fmtSize = (b: number) =>
@@ -56,41 +53,6 @@ export default function SetupScreen(p: Props) {
       <button className="primary" disabled={!ready} onClick={p.onStart}>
         {ready ? "Mulai Sortir" : "Pilih folder sumber dulu"}
       </button>
-
-      <div className="setup-undo">
-        <span className="setup-undo-label">Urutan sortir</span>
-        <div className="segmented" role="radiogroup" aria-label="Urutan sortir">
-          {(
-            [
-              ["newest", "Terbaru"],
-              ["oldest", "Terlama"],
-              ["name", "Nama"],
-              ["size", "Ukuran"],
-            ] as const
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              role="radio"
-              aria-checked={p.sortMode === value}
-              className={`segmented-opt${p.sortMode === value ? " is-active" : ""}`}
-              onClick={() => p.onSortMode(value)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        <span className="setup-undo-hint">
-          {
-            {
-              newest: "Tanggal ubah paling baru lebih dulu.",
-              oldest: "Tanggal ubah paling lama lebih dulu.",
-              name: "A sampai Z, angka diurutkan alami (IMG_2 sebelum IMG_10).",
-              size: "File terbesar lebih dulu.",
-            }[p.sortMode]
-          }
-        </span>
-      </div>
 
       <div className="setup-keys">
         <span><kbd>←</kbd> lewati</span>
