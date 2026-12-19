@@ -1095,3 +1095,203 @@ pub fn run() {
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashSet;
+    use std::io::{Read, Write};
+
+    // Folder sementara yang dibersihkan otomatis.
+    struct Tmp(PathBuf);
+    impl Tmp {
+        fn new(tag: &str) -> Tmp {
+            let n = std::time::SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos();
+            let p = std::env::temp_dir().join(format!(
+                "selecta-test-{}-{}-{}",
+                tag,
+                std::process::id(),
+                n
+            ));
+            fs::create_dir_all(&p).unwrap();
+            Tmp(p)
+        }
+        fn file(&self, name: &str, data: &[u8]) -> String {
+            let p = self.0.join(name);
+            fs::write(&p, data).unwrap();
+            p.to_string_lossy().to_string()
+        }
+    }
+    impl Drop for Tmp {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn make_zip(zip_path: &Path, entries: &[(&str, &[u8])]) {
+        let f = fs::File::create(zip_path).unwrap();
+        let mut w = zip::ZipWriter::new(f);
+        let opts = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Deflated);
+        for (name, data) in entries {
+            w.start_file(*name, opts).unwrap();
+            w.write_all(data).unwrap();
+        }
+        w.finish().unwrap();
+    }
+
+    #[test]
+    fn split_and_number_names() {
+        assert_eq!(
+            split_name("IMG_1.jpg"),
+            ("IMG_1".to_string(), Some("jpg".to_string()))
+        );
+        assert_eq!(split_name("README"), ("README".to_string(), None));
+        assert_eq!(numbered("a", &Some("jpg".to_string()), 2), "a_2.jpg");
+        assert_eq!(numbered("a", &None, 2), "a_2");
+    }
+
+    #[test]
+    fn unique_entry_never_repeats() {
+        let mut used = HashSet::new();
+        assert_eq!(unique_entry(&mut used, "a.jpg"), "a.jpg");
+        assert_eq!(unique_entry(&mut used, "a.jpg"), "a_1.jpg");
+        assert_eq!(unique_entry(&mut used, "a.jpg"), "a_2.jpg");
+    }
+
+    #[test]
+    fn unique_path_does_not_overwrite() {
+        let t = Tmp::new("uniq");
+        t.file("a.jpg", b"1");
+        assert_eq!(unique_path(&t.0, "a.jpg"), t.0.join("a_1.jpg"));
+        assert_eq!(unique_path(&t.0, "b.jpg"), t.0.join("b.jpg"));
+    }
+
+    #[test]
+    fn safe_component_blocks_traversal() {
+        assert!(safe_component("../x").is_err());
+        assert!(safe_component("..").is_err());
+        assert!(safe_component("a/b").is_err());
+        assert!(safe_component("a\\b").is_err());
+        assert!(safe_component("   ").is_err());
+        assert_eq!(safe_component(" ok ").unwrap(), "ok");
+    }
+
+    #[test]
+    fn move_file_keeps_every_byte() {
+        let t = Tmp::new("move");
+        let data: Vec<u8> = (0..=255u8).cycle().take(300_000).collect();
+        let src = t.file("a.bin", &data);
+        let dst = t.0.join("b.bin");
+        move_file(&src, &dst).unwrap();
+        assert!(!Path::new(&src).exists());
+        assert_eq!(fs::read(&dst).unwrap(), data);
+    }
+
+    #[test]
+    fn streams_equal_spots_one_changed_byte() {
+        let a: Vec<u8> = (0..=255u8).cycle().take(600_000).collect();
+        let mut b = a.clone();
+        assert!(streams_equal(&mut &a[..], &mut &b[..]).is_ok());
+        b[599_999] ^= 1;
+        assert!(streams_equal(&mut &a[..], &mut &b[..]).is_err());
+        b[599_999] ^= 1;
+        b.pop();
+        assert!(streams_equal(&mut &a[..], &mut &b[..]).is_err());
+    }
+
+    #[test]
+    fn verify_zip_accepts_identical_files() {
+        let t = Tmp::new("vok");
+        let a = t.file("a.jpg", b"aaaa-aaaa");
+        let b = t.file("b.jpg", b"bbbb");
+        let zp = t.0.join("x.zip");
+        make_zip(&zp, &[("a.jpg", &b"aaaa-aaaa"[..]), ("b.jpg", &b"bbbb"[..])]);
+        let moves = vec![(a, "a.jpg".to_string()), (b, "b.jpg".to_string())];
+        assert!(verify_zip(&zp, &moves).iter().all(|r| r.is_ok()));
+    }
+
+    #[test]
+    fn verify_zip_flags_only_the_changed_file() {
+        let t = Tmp::new("vbad");
+        let a = t.file("a.jpg", b"aaaa");
+        let b = t.file("b.jpg", b"bbbb");
+        let zp = t.0.join("x.zip");
+        make_zip(&zp, &[("a.jpg", &b"aaaa"[..]), ("b.jpg", &b"bbbb"[..])]);
+        fs::write(&b, b"bbbX").unwrap(); // panjang sama, isi beda
+        let moves = vec![(a, "a.jpg".to_string()), (b, "b.jpg".to_string())];
+        let res = verify_zip(&zp, &moves);
+        assert!(res[0].is_ok());
+        assert!(res[1].is_err());
+    }
+
+    #[test]
+    fn verify_zip_flags_size_mismatch_and_missing_entry() {
+        let t = Tmp::new("vsize");
+        let a = t.file("a.jpg", b"aaaa");
+        let b = t.file("b.jpg", b"bbbb");
+        let zp = t.0.join("x.zip");
+        make_zip(&zp, &[("a.jpg", &b"aaaa"[..])]);
+        fs::write(&a, b"aaaaaa").unwrap(); // ukuran beda
+        let moves = vec![(a, "a.jpg".to_string()), (b, "b.jpg".to_string())];
+        let res = verify_zip(&zp, &moves);
+        assert!(res[0].is_err());
+        assert!(res[1].is_err()); // entri b tidak ada di ZIP
+    }
+
+    #[test]
+    fn verify_zip_fails_everything_when_zip_is_missing() {
+        let t = Tmp::new("vnone");
+        let a = t.file("a.jpg", b"aaaa");
+        let moves = vec![(a, "a.jpg".to_string())];
+        let res = verify_zip(&t.0.join("tidak-ada.zip"), &moves);
+        assert!(res.iter().all(|r| r.is_err()));
+    }
+
+    // Menjaga asumsi di balik perbaikan bug undo: entri yang dibatalkan
+    // tidak boleh menggeser nama entri sesudahnya.
+    #[test]
+    fn aborted_entry_does_not_shift_names() {
+        let t = Tmp::new("abort");
+        let zp = t.0.join("x.zip");
+        let f = fs::File::create(&zp).unwrap();
+        let mut w = zip::ZipWriter::new(f);
+        let opts = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Deflated);
+        w.start_file("a.jpg", opts).unwrap();
+        w.write_all(b"AAA").unwrap();
+        w.start_file("b.jpg", opts).unwrap();
+        w.write_all(b"BB").unwrap();
+        w.abort_file().unwrap();
+        w.start_file("c.jpg", opts).unwrap();
+        w.write_all(b"C").unwrap();
+        w.finish().unwrap();
+
+        let mut ar = zip::ZipArchive::new(fs::File::open(&zp).unwrap()).unwrap();
+        assert_eq!(ar.len(), 2);
+        assert!(ar.by_name("b.jpg").is_err());
+        let mut s = String::new();
+        ar.by_name("c.jpg").unwrap().read_to_string(&mut s).unwrap();
+        assert_eq!(s, "C");
+    }
+
+    #[test]
+    fn duplicate_names_restore_by_name() {
+        let t = Tmp::new("dup");
+        let mut used = HashSet::new();
+        let n1 = unique_entry(&mut used, "IMG.jpg");
+        let n2 = unique_entry(&mut used, "IMG.jpg");
+        let zp = t.0.join("x.zip");
+        make_zip(
+            &zp,
+            &[(n1.as_str(), &b"first"[..]), (n2.as_str(), &b"second"[..])],
+        );
+        let mut ar = zip::ZipArchive::new(fs::File::open(&zp).unwrap()).unwrap();
+        let mut s = String::new();
+        ar.by_name(&n2).unwrap().read_to_string(&mut s).unwrap();
+        assert_eq!(s, "second");
+    }
+}
