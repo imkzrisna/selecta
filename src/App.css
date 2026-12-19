@@ -5488,3 +5488,91 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     animation: tray-land-glow 280ms ease-out;
   }
 }
+
+/* =====================================================
+   Notifikasi: tipografi dan perataan yang seragam
+   Judul 13px, pesan 12px, pesan tanpa judul 13px. Ikon sejajar baris pertama.
+   ===================================================== */
+.toast-stack .toast {
+  font-family: var(--font-sans);
+  letter-spacing: 0;
+  gap: 10px;
+  align-items: flex-start;
+  min-width: min(88vw, 300px);
+  max-width: min(92vw, 440px);
+  padding: 11px 12px 11px 12px;
+  text-align: left;
+}
+
+/* Ikon: 20px, sejajar dengan baris pertama teks */
+.toast-stack .toast-ico {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  margin-top: 0;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.toast-stack .toast-body {
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+
+/* Judul: tinggi baris sama dengan ikon supaya sejajar */
+.toast-stack .toast-title {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--ink);
+}
+
+/* Pesan di bawah judul */
+.toast-stack .toast-msg {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+/* Pesan tanpa judul: lebih tegas, ikon di tengah vertikal */
+.toast-stack .toast:not(:has(.toast-title)) { align-items: center; }
+.toast-stack .toast:not(:has(.toast-title)) .toast-msg {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+/* Bar progres */
+.toast-stack .toast-bar { margin-top: 8px; height: 4px; }
+
+/* Tombol tutup: bulat kecil, tidak mewarisi gaya tombol global */
+.toast-stack .toast-close {
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  margin: -1px -2px 0 2px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  letter-spacing: 0;
+  line-height: 1;
+  border: none;
+  border-radius: 50%;
+  color: var(--muted);
+  background: transparent;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+.toast-stack .toast-close:hover { background: var(--surface-sunken); color: var(--ink); }
+.toast-stack .toast:not(:has(.toast-title)) .toast-close { margin-top: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .toast-stack .toast-close { transition: none; }
+}
