@@ -2083,6 +2083,7 @@ function App() {
       const tg = e.target as HTMLElement | null;
       if (tg && (tg.tagName === "INPUT" || tg.tagName === "TEXTAREA")) return;
       if (isProcessing) return;
+      if (inspectRef.current) return;
       if (zoomPhotoRef.current || fullViewRef.current) {
         if (e.key === "Escape" && fullViewRef.current) {
           e.preventDefault();
@@ -2234,7 +2235,7 @@ function App() {
       inspectRef.current = false;
       setInspectSrc(null);
     };
-    if (stage !== "sorting") {
+    if (stage !== "sorting" && stage !== "review") {
       close();
       return;
     }
@@ -2247,7 +2248,7 @@ function App() {
         (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)
       )
         return;
-      const cur = visibleQueue[0];
+      const cur = stage === "review" ? reviewPending[ridx] : visibleQueue[0];
       if (
         !cur ||
         cur.kind !== "image" ||
@@ -2278,7 +2279,7 @@ function App() {
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", close);
     };
-  }, [stage, visibleQueue, exitDir, zoomPhoto, fullViewPhoto, shortcutsOpen, isProcessing, pushToast]);
+  }, [stage, visibleQueue, reviewPending, ridx, exitDir, zoomPhoto, fullViewPhoto, shortcutsOpen, isProcessing, pushToast]);
 
   const viewerOverlays = (
     <>

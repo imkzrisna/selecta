@@ -412,7 +412,7 @@ export default function ReviewScreen(props: Props) {
           </div>
           <p className="hint mono">
             <kbd>←</kbd> <kbd>→</kbd> navigasi · <kbd>↑</kbd> acc ·{" "}
-            <kbd>↓</kbd> keluarkan · <kbd>⌘Z</kbd> kembalikan · pinch zoom · klik 2x buka · <kbd>Esc</kbd> kembali
+            <kbd>↓</kbd> keluarkan · <kbd>⌘Z</kbd> kembalikan · tahan <kbd>Z</kbd> cek ketajaman · pinch zoom · klik 2x buka · <kbd>Esc</kbd> kembali
           </p>
         </div>
       </div>
