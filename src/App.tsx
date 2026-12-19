@@ -2589,7 +2589,7 @@ function App() {
                       frontWaited={frontWaited}
                       setFrontNat={setFrontNat}
                       setSkipResizeAnim={setSkipResizeAnim}
-                      frameNumber={frameNumber}
+                      frameNumber={origIdx.current.get(current?.path ?? "") || frameNumber}
                       totalLoaded={totalLoaded}
                     />
                   )}
