@@ -392,8 +392,6 @@ function App() {
     holdRef.current = null;
     batchToastKey.current = 0;
     setQueue(next);
-    const label = { newest: "Terbaru", oldest: "Terlama", name: "Nama", size: "Ukuran" }[m];
-    pushToast(`Urutan foto: ${label}.`, "info", "sort-mode", 1800);
   };
 
   // --- Pilih folder sumber foto ---
