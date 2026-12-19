@@ -11,10 +11,6 @@ type Props = {
   setMediaFilter: (v: "all" | PhotoKind) => void;
   isProcessing: boolean;
   isExiting: boolean;
-  undoFlash: boolean;
-  canUndo: boolean;
-  onUndo: () => void;
-  onToggleImmersive: () => void;
   onOpenShortcuts: () => void;
   onFinish: () => void;
 };
@@ -26,7 +22,7 @@ export default function SortingTopBar(p: Props) {
       <div className="top-bar-progress">
         <ProgressRing progress={p.percentDone} size={30} strokeWidth={3} />
         <span>
-          <span className="stat-value">{queue.length}</span> sisa
+          <span className="stat-value">{queue.length}</span> tersisa
         </span>
       </div>
       <span className="top-bar-mid">
@@ -46,24 +42,9 @@ export default function SortingTopBar(p: Props) {
       />
       <div className="top-bar-actions">
         <button
-          className={`ghost-btn${p.undoFlash ? " undo-flash" : ""}`}
-          onClick={p.onUndo}
-          disabled={!p.canUndo || p.isProcessing || p.isExiting}
-          title="Batalkan keputusan terakhir (⌘Z)"
-        >
-          Batal
-        </button>
-        <button
-          className="ghost-btn"
-          onClick={p.onToggleImmersive}
-          title="Layar penuh (F)"
-        >
-          Penuh
-        </button>
-        <button
           className="ghost-btn help-btn"
           onClick={p.onOpenShortcuts}
-          title="Lihat semua shortcut keyboard"
+          title="Lihat semua shortcut keyboard (?)"
         >
           ?
         </button>

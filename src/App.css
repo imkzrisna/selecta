@@ -5801,8 +5801,3 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   padding: 2px 7px;
 }
 
-/* Batal dan Penuh disembunyikan: semuanya lewat keyboard (⌘Z / Backspace, F).
-   Tombol "?" tetap ada untuk membuka panduan. */
-.sorting-screen .top-bar-actions > .ghost-btn:not(.help-btn) {
-  display: none;
-}

@@ -235,8 +235,7 @@ function App() {
     y?: number;
     ms?: number;
   } | null>(null);
-  const [canUndo, setCanUndo] = useState(false);
-  const [undoFlash, setUndoFlash] = useState(false);
+  const [, setCanUndo] = useState(false);
 
   // Selected-photos list (most recent first) backing the tray dropdown,
   // plus whether that dropdown is currently open.
@@ -1250,8 +1249,6 @@ function App() {
     }
     history.current = history.current.filter((_, i) => i !== at);
     setCanUndo(history.current.length > 0);
-    setUndoFlash(true);
-    window.setTimeout(() => setUndoFlash(false), 320);
 
     startUndoAnim(
       last.photo,
@@ -2507,10 +2504,6 @@ function App() {
         setMediaFilter={setMediaFilter}
         isProcessing={isProcessing}
         isExiting={isExiting}
-        undoFlash={undoFlash}
-        canUndo={canUndo}
-        onUndo={handleUndo}
-        onToggleImmersive={toggleImmersive}
         onOpenShortcuts={() => setShortcutsOpen(true)}
         onFinish={finishSorting}
       />
