@@ -27,3 +27,6 @@ export type Toast = {
 
 // "all": undo membatalkan lewati dan pilih. "queue": undo hanya mengembalikan foto yang dilewati.
 export type UndoMode = "all" | "queue";
+
+// Urutan foto saat sortir dimulai. "size": terbesar dulu.
+export type SortMode = "newest" | "oldest" | "name" | "size";

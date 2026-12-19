@@ -40,6 +40,7 @@ import type {
   Toast,
   ToastKind,
   UndoMode,
+  SortMode,
 } from "./lib/types";
 import {
   seededOffset,
@@ -250,6 +251,25 @@ function App() {
   });
   const undoModeRef = useRef<UndoMode>(undoMode);
   undoModeRef.current = undoMode;
+  // Urutan foto saat sortir dimulai.
+  const [sortMode, setSortModeState] = useState<SortMode>(() => {
+    try {
+      const v = localStorage.getItem("selecta.sortMode");
+      return v === "oldest" || v === "name" || v === "size" ? v : "newest";
+    } catch {
+      return "newest";
+    }
+  });
+  const sortModeRef = useRef<SortMode>(sortMode);
+  sortModeRef.current = sortMode;
+  const setSortMode = (m: SortMode) => {
+    setSortModeState(m);
+    try {
+      localStorage.setItem("selecta.sortMode", m);
+    } catch {
+      /* abaikan */
+    }
+  };
   const setUndoMode = (m: UndoMode) => {
     setUndoModeState(m);
     try {
@@ -539,9 +559,22 @@ function App() {
         );
         fileSizes.current = new Map(meta.map((m) => [m.path, m.size]));
         const mod = new Map(meta.map((m) => [m.path, m.modified]));
-        photos = [...listed].sort(
-          (a, b) => (mod.get(b.path) ?? 0) - (mod.get(a.path) ?? 0),
-        );
+        const mode = sortModeRef.current;
+        const byName = (a: PhotoEntry, b: PhotoEntry) =>
+          a.name.localeCompare(b.name, undefined, {
+            numeric: true,
+            sensitivity: "base",
+          });
+        photos = [...listed].sort((a, b) => {
+          if (mode === "name") return byName(a, b);
+          if (mode === "size")
+            return (
+              (fileSizes.current.get(b.path) ?? 0) -
+                (fileSizes.current.get(a.path) ?? 0) || byName(a, b)
+            );
+          const d = (mod.get(b.path) ?? 0) - (mod.get(a.path) ?? 0);
+          return (mode === "oldest" ? -d : d) || byName(a, b);
+        });
       } catch (e) {
         console.warn("Gagal mengurutkan berdasarkan tanggal:", e);
       }
@@ -2322,6 +2355,8 @@ function App() {
         confirmClear={cache.confirmClear}
         clearing={cache.clearing}
         onClearCache={cache.clearCache}
+        sortMode={sortMode}
+        onSortMode={setSortMode}
       />
     );
   }
