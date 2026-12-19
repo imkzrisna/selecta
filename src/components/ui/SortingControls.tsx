@@ -4,9 +4,7 @@ type Props = {
   current: PhotoEntry | undefined;
   immersive: boolean;
   isExiting: boolean;
-  isProcessing: boolean;
   onToggleImmersive: () => void;
-  onPress: (dir: "left" | "right") => void;
   onOpenFull: (p: PhotoEntry) => void;
 };
 
@@ -24,29 +22,6 @@ export default function SortingControls(p: Props) {
         </button>
       )}
 
-      {current && (
-        <div className="decision-bar">
-          <button
-            type="button"
-            className="decision-btn is-skip"
-            onClick={() => p.onPress("left")}
-            disabled={p.isExiting || p.isProcessing}
-            title="Lewati (←)"
-          >
-            <span aria-hidden="true">←</span> Lewati
-          </button>
-          <button
-            type="button"
-            className="decision-btn is-pick"
-            onClick={() => p.onPress("right")}
-            disabled={p.isExiting || p.isProcessing}
-            title="Pilih (→)"
-          >
-            Pilih <span aria-hidden="true">→</span>
-          </button>
-        </div>
-      )}
-
       {current && (current.kind === "pdf" || current.kind === "video") && (
         <div className="controls">
           <button
@@ -58,6 +33,12 @@ export default function SortingControls(p: Props) {
             {current.kind === "pdf" ? "Lihat PDF" : "Putar Video"}
           </button>
         </div>
+      )}
+
+      {current && (
+        <p className="hint mono sorting-key-hint">
+          <kbd>←</kbd> lewati · <kbd>→</kbd> pilih
+        </p>
       )}
     </>
   );

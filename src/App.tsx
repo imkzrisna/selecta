@@ -2621,9 +2621,7 @@ function App() {
             current={current}
             immersive={immersive}
             isExiting={isExiting || nextNotReady}
-            isProcessing={isProcessing}
             onToggleImmersive={toggleImmersive}
-            onPress={(dir) => pressDir(dir, false)}
             onOpenFull={setFullViewPhoto}
           />
         </div>
