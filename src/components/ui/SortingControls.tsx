@@ -37,7 +37,7 @@ export default function SortingControls(p: Props) {
 
       {current && (
         <p className="hint mono sorting-key-hint">
-          <kbd>←</kbd> lewati · <kbd>→</kbd> pilih
+          <kbd>←</kbd> lewati · <kbd>→</kbd> pilih · <kbd>⌫</kbd> batal · <kbd>F</kbd> layar penuh · <kbd>?</kbd> semua tombol
         </p>
       )}
     </>
