@@ -2609,7 +2609,7 @@ function App() {
                       size="28"
                       stroke="3"
                       speed="0.9"
-                      color="#52525b"
+                      color="#3d63ff"
                     />
                     Memuat preview…
                   </div>

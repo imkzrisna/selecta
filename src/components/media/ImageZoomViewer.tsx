@@ -303,7 +303,7 @@ export default function ImageZoomViewer({ src, name, onClose }: Props) {
       >
         {!src && (
           <div className="zoom-wait">
-            <DelayedSpinner size="28" stroke="3" speed="0.9" color="#52525b" />
+            <DelayedSpinner size="28" stroke="3" speed="0.9" color="#3d63ff" />
           </div>
         )}
         {src && <img

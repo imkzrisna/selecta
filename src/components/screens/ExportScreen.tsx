@@ -341,7 +341,7 @@ export default function ExportScreen({
                         fullFailed.current.has(cur.path) ? (
                           <span className="xp-kind">Preview tidak tersedia</span>
                         ) : (
-                          <DelayedSpinner size="28" stroke="3" speed="0.9" color="#52525b" />
+                          <DelayedSpinner size="28" stroke="3" speed="0.9" color="#3d63ff" />
                         )
                       )}
                     </div>

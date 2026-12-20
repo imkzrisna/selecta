@@ -6215,3 +6215,46 @@ button:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .sorting-screen .preview-box { animation: none !important; }
 }
+
+/* =====================================================
+   PALET: putih dominan, biru elektrik sebagai merek, oranye khusus "sedang diproses".
+   Hijau/merah tetap hanya untuk Pilih/Lewati. Sekitar foto tetap netral.
+   ===================================================== */
+:root {
+  --accent: #2f5bff;
+  --accent-hover: #1f46e0;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(47, 91, 255, 0.09);
+  --busy: #e8710a;
+  --busy-text: #b85508;
+  --busy-soft: rgba(232, 113, 10, 0.12);
+
+  /* Teks abu digelapkan agar terbaca (kontras di atas putih >= 4.5:1) */
+  --ink-secondary: #52525b;
+  --muted: #71717a;
+}
+::selection { background: rgba(47, 91, 255, 0.22); }
+
+/* Biru: tombol utama dan lingkaran Selesai */
+button.primary:hover:not(:disabled) { box-shadow: 0 6px 18px rgba(47, 91, 255, 0.32); }
+.finish-fab { box-shadow: 0 6px 18px rgba(47, 91, 255, 0.28); }
+
+/* Oranye: hanya untuk keadaan sedang diproses */
+.side-status.is-busy { color: var(--busy-text); }
+.toast-stack .toast-wait .toast-ico {
+  border-color: var(--busy-soft);
+  border-top-color: var(--busy);
+}
+.toast-stack .toast-wait .toast-bar > span { background: var(--busy); }
+.toast-stack .toast-wait .toast-title { color: var(--busy-text); }
+
+/* Teks terkecil dinaikkan sedikit supaya nyaman dibaca */
+.hint { font-size: 11px; }
+.side-card-title,
+.quick-pop-title,
+.shortcuts-group-title { font-size: 11px; }
+.tray-label { font-size: 10px; }
+.frame-counter { font-size: 12px; }
+.quick-opt-desc,
+.setup-keys,
+.xp-hint { font-size: 12px; }
