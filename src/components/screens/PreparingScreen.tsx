@@ -6,14 +6,15 @@ type Props = {
   toasts: ReactNode;
   done: number;
   total: number;
+  leaving?: boolean;
 };
 
-export default function PreparingScreen({ toasts, done, total }: Props) {
+export default function PreparingScreen({ toasts, done, total, leaving }: Props) {
   const pct = total ? Math.round((done / total) * 100) : 0;
   const pctShown = useSmoothNumber(pct);
   const doneShown = useSmoothNumber(done);
   return (
-    <div className="container done-screen">
+    <div className={`container done-screen${leaving ? " is-leaving" : ""}`}>
       {toasts}
       <span className="brand-mark">Selecta</span>
       <h1>Menyiapkan foto…</h1>

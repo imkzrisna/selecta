@@ -71,6 +71,8 @@ const READY_COUNT = 20;
 const BATCH_SIZE = 20;
 // Setelah masuk sorting, prefetch latar jalan pelan: 1 pekerja + jeda ini.
 const BG_GAP_MS = 250;
+// Lama layar persiapan memudar keluar (sinkron dengan --prep-leave-ms di App.css).
+const PREP_LEAVE_MS = 300;
 // Undo: gerbang ketukan sama dengan left arrow (120ms). Ditahan = burst
 // dengan ritme tetap yang tidak terlalu cepat.
 const UNDO_TAP_GATE_MS = 120;
@@ -108,6 +110,8 @@ function App() {
   // Progress ASLI dari prefetch (bukan timer palsu) — ditampilkan di
   // layar "preparing" antara klik "Mulai Sortir" dan masuk sorting.
   const [prepareProgress, setPrepareProgress] = useState({ done: 0, total: 0 });
+  // true sesaat sebelum pindah ke sortir: layar persiapan memudar keluar.
+  const [prepLeaving, setPrepLeaving] = useState(false);
   const [selectedCount, setSelectedCount] = useState(0);
   const [previewSrc, setPreviewSrc] = useState<string>("");
   const [loadingPreview, setLoadingPreview] = useState(false);
@@ -671,6 +675,7 @@ function App() {
       setSelectedCount(startSelected.length);
       setStage("preparing");
       setPrepareProgress({ done: 0, total: 0 });
+      setPrepLeaving(false);
       const prepStart = performance.now();
       let gen = 0;
       await new Promise<void>((resolve) => {
@@ -702,6 +707,16 @@ function App() {
         (p) => p.kind === "pdf" || p.kind === "video",
       );
       docs.forEach((p) => prefetchThumb(p.kind as "pdf" | "video", p.path));
+      // Layar persiapan memudar keluar dulu, baru masuk ke sortir.
+      if (
+        gen === prefetchGeneration.current &&
+        !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ) {
+        setPrepLeaving(true);
+        await new Promise<void>((r) => window.setTimeout(r, PREP_LEAVE_MS));
+        if (gen !== prefetchGeneration.current) return;
+      }
+      setPrepLeaving(false);
       setStage("sorting");
     } catch (e) {
       pushToast(String(e), "error");
@@ -2417,6 +2432,7 @@ function App() {
         toasts={ToastStack}
         done={prepareProgress.done}
         total={prepareProgress.total}
+        leaving={prepLeaving}
       />
     );
   }
