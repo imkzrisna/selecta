@@ -193,24 +193,26 @@ fn scan_media(folder: String, app: AppHandle) -> Result<Vec<MediaIndexEntry>, St
 //    VideoViewer di frontend (pdfjs-dist / convertFileSrc). Fungsi ini
 //    mengembalikan error khusus supaya App.tsx skip stack-preview untuk
 //    keduanya dan biarkan komponen viewer masing-masing yang menangani.
-#[tauri::command]
+#[tauri::command(async)]
 fn get_preview(path: String, app: AppHandle, is_prefetch: Option<bool>, background: Option<bool>) -> Result<String, String> {
     // Kalau ini prefetch (bukan foto current), antre lewat semaphore.
     // Retry singkat dengan backoff kecil -- kalau tetap penuh, biarkan
     // request ini gagal-lembut supaya tidak numpuk; frontend akan
     // retry sendiri di render berikutnya (index berubah lagi).
     let is_prefetch = is_prefetch.unwrap_or(false);
+    // Batas prefetch bersifat lunak: kalau slot tetap penuh, lanjut tanpa slot
+    // (bukan gagal), supaya foto tidak ditandai "preview tidak tersedia".
+    let mut got_slot = false;
     if is_prefetch {
-        let mut tries = 0;
-        while !acquire_prefetch_slot() {
-            tries += 1;
-            if tries > 20 {
-                return Err("prefetch-slot-busy".to_string());
+        for _ in 0..=20 {
+            if acquire_prefetch_slot() {
+                got_slot = true;
+                break;
             }
             std::thread::sleep(std::time::Duration::from_millis(15));
         }
     }
-    let _guard = is_prefetch.then(|| scopeguard_release());
+    let _guard = got_slot.then(|| scopeguard_release());
 
     let p = Path::new(&path);
     let ext = p
