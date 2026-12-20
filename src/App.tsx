@@ -671,6 +671,7 @@ function App() {
       setSelectedCount(startSelected.length);
       setStage("preparing");
       setPrepareProgress({ done: 0, total: 0 });
+      const prepStart = performance.now();
       let gen = 0;
       await new Promise<void>((resolve) => {
         void prefetchAllImages(
@@ -680,6 +681,20 @@ function App() {
         );
         gen = prefetchGeneration.current;
       });
+      // Tahan layar persiapan sebentar supaya angka sempat bergulir ke 100%.
+      // Minimal 1000ms sejak layar muncul, dan minimal 550ms setelah foto siap.
+      const readyN = startQueue
+        .filter((p) => p.kind === "image")
+        .slice(0, READY_COUNT).length;
+      if (
+        readyN > 0 &&
+        gen === prefetchGeneration.current &&
+        !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ) {
+        setPrepareProgress({ done: readyN, total: readyN });
+        const wait = Math.max(550, 1000 - (performance.now() - prepStart));
+        await new Promise<void>((r) => window.setTimeout(r, wait));
+      }
       // Pengguna sudah reset/pindah folder saat menunggu: jangan masuk sorting.
       if (gen !== prefetchGeneration.current) return;
       // Thumbnail PDF/video untuk semua file (antre satu per satu).
