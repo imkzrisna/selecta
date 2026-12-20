@@ -5834,3 +5834,85 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
   .preview-box.is-reorder .preview-card { animation: none !important; }
 }
+
+/* =====================================================
+   Koreografi masuk: elemen muncul berurutan
+   (kontainer yang bisa digulir memakai fade+skala agar tidak memunculkan scrollbar)
+   ===================================================== */
+@keyframes ui-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes ui-fade-scale {
+  from { opacity: 0; transform: scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes ui-pop {
+  0% { opacity: 0; transform: scale(0.5); }
+  60% { opacity: 1; transform: scale(1.15); }
+  100% { opacity: 1; transform: none; }
+}
+
+/* Setup, Preparing, Done: muncul berurutan dari atas ke bawah */
+.setup-screen { animation: screen-fade-in 240ms ease-out; }
+.setup-screen > :not(.toast-stack),
+.done-screen > :not(.toast-stack) {
+  animation: ui-rise 460ms var(--ease) backwards;
+}
+.setup-screen > :nth-child(2), .done-screen > :nth-child(2) { animation-delay: 50ms; }
+.setup-screen > :nth-child(3), .done-screen > :nth-child(3) { animation-delay: 100ms; }
+.setup-screen > :nth-child(4), .done-screen > :nth-child(4) { animation-delay: 150ms; }
+.setup-screen > :nth-child(5), .done-screen > :nth-child(5) { animation-delay: 200ms; }
+.setup-screen > :nth-child(6), .done-screen > :nth-child(6) { animation-delay: 250ms; }
+.setup-screen > :nth-child(7), .done-screen > :nth-child(7) { animation-delay: 300ms; }
+.setup-screen > :nth-child(8), .done-screen > :nth-child(8) { animation-delay: 350ms; }
+
+/* Panel kanan layar sortir: kartu muncul bergantian */
+.sorting-screen .side-panel > * { animation: ui-fade-scale 380ms var(--ease) backwards; }
+.sorting-screen .side-panel > :nth-child(2) { animation-delay: 70ms; }
+.sorting-screen .side-panel > :nth-child(3) { animation-delay: 140ms; }
+
+/* Daftar Terpilih: item muncul bergantian (maksimal enam yang diberi jeda) */
+.tray-dropdown-item { animation: ui-fade-scale 240ms var(--ease) backwards; }
+.tray-dropdown-item:nth-child(2) { animation-delay: 30ms; }
+.tray-dropdown-item:nth-child(3) { animation-delay: 60ms; }
+.tray-dropdown-item:nth-child(4) { animation-delay: 90ms; }
+.tray-dropdown-item:nth-child(5) { animation-delay: 120ms; }
+.tray-dropdown-item:nth-child(6) { animation-delay: 150ms; }
+.tray-dropdown-item:nth-child(n + 7) { animation-delay: 180ms; }
+
+/* Panel foto (lightbox PDF/video/terpilih): membesar halus */
+.photo-lightbox-card { animation: ui-fade-scale 240ms var(--ease) backwards; }
+
+/* Tanda centang folder terpilih */
+.setup-row.is-filled .setup-chevron { animation: ui-pop 320ms var(--ease); }
+
+/* Tombol utama: terangkat saat disorot, menekan saat diklik, memudar saat aktif/nonaktif */
+button.primary {
+  transition:
+    background var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease),
+    transform 140ms var(--ease),
+    box-shadow 200ms var(--ease),
+    opacity 240ms var(--ease);
+}
+button.primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(24, 24, 27, 0.18);
+}
+button.primary:active:not(:disabled) {
+  transform: translateY(0) scale(0.98);
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .setup-screen,
+  .setup-screen > *,
+  .done-screen > *,
+  .sorting-screen .side-panel > *,
+  .tray-dropdown-item,
+  .photo-lightbox-card,
+  .setup-row.is-filled .setup-chevron { animation: none !important; }
+  button.primary { transition: none; }
+}

@@ -1,7 +1,9 @@
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { ask } from "@tauri-apps/plugin-dialog";
 import { RollDial } from "../ui/Dials";
+import { useCountUp } from "../../lib/useCountUp";
 import type { Stage } from "../../lib/types";
 
 type Props = {
@@ -20,6 +22,15 @@ export default function DoneScreen(p: Props) {
   const rate = p.totalLoaded
     ? Math.round((p.selectedCount / p.totalLoaded) * 100)
     : 0;
+
+  // Angka menghitung naik dan busur terisi setelah layar muncul.
+  const pct = useCountUp(rate);
+  const saved = useCountUp(p.selectedCount);
+  const [arc, setArc] = useState(0);
+  useEffect(() => {
+    const id = window.setTimeout(() => setArc(rate), 250);
+    return () => window.clearTimeout(id);
+  }, [rate]);
 
   const restore = async () => {
     const yes = await ask(
@@ -50,14 +61,14 @@ export default function DoneScreen(p: Props) {
       <span className="brand-mark">Selecta</span>
       <h1>Selesai</h1>
       <div className="done-ring">
-        <RollDial progress={rate} size={188} />
+        <RollDial progress={arc} size={188} />
         <div className="done-ring-label">
-          <span className="done-ring-pct mono">{rate}%</span>
+          <span className="done-ring-pct mono">{pct}%</span>
           <span className="done-ring-sub">disimpan</span>
         </div>
       </div>
       <p className="done-tally">
-        <span className="stat-value">{p.selectedCount}</span> dari {p.totalLoaded}{" "}
+        <span className="stat-value">{saved}</span> dari {p.totalLoaded}{" "}
         foto disimpan
       </p>
       <p className="done-path mono">{p.outputPath}</p>
