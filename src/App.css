@@ -6007,3 +6007,113 @@ button.primary:active:not(:disabled) {
   .decision-edge { display: none; }
   .finish-fab.is-ready { animation: none; }
 }
+
+/* =====================================================
+   Fondasi gerak: satu kurva (--ease), tanpa pantulan dan putaran
+   ===================================================== */
+@keyframes ui-fall {
+  from { opacity: 0; translate: 0 -8px; }
+}
+
+/* Transisi tombol seragam, cincin fokus keyboard membuka halus */
+button {
+  outline: 2px solid transparent;
+  outline-offset: 0;
+  transition:
+    background-color 180ms var(--ease),
+    border-color 180ms var(--ease),
+    color 180ms var(--ease),
+    box-shadow 220ms var(--ease),
+    opacity 220ms var(--ease),
+    transform 160ms var(--ease),
+    outline-color 160ms var(--ease),
+    outline-offset 200ms var(--ease);
+}
+button:focus-visible {
+  outline-color: var(--accent);
+  outline-offset: 2px;
+}
+
+/* Kartu dan baris: sorotan halus saat kursor lewat */
+.side-card,
+.setup-card {
+  transition:
+    border-color 200ms var(--ease),
+    box-shadow 240ms var(--ease);
+}
+.side-card:hover,
+.setup-card:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-md);
+}
+.setup-row { transition: background-color 200ms var(--ease); }
+.segmented .segmented-opt,
+.filter-opt,
+.tray-dropdown-item,
+.tray-dropdown-item-main,
+.xp-mode {
+  transition:
+    background-color 180ms var(--ease),
+    border-color 200ms var(--ease),
+    color 180ms var(--ease),
+    box-shadow 220ms var(--ease);
+}
+
+/* Progress mengisi lebih mulus */
+.roll-progress-fill { transition: width 600ms var(--ease); }
+.progress-ring circle { transition: stroke-dashoffset 600ms var(--ease); }
+.toast-bar > span { transition: width 420ms var(--ease); }
+
+/* Gulir halus dan scrollbar tipis */
+.side-panel,
+.tray-dropdown-list,
+.xp-panel,
+.shortcuts-modal-body {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+.tray-dropdown-list,
+.shortcuts-modal-body { scroll-behavior: smooth; }
+
+/* Top bar turun masuk di layar sortir, review, dan ekspor */
+.sorting-screen .top-bar,
+.review-screen .top-bar,
+.export-page .top-bar {
+  animation: ui-fall 380ms var(--ease) backwards;
+}
+
+/* Review: titik posisi, tombol, dan petunjuk muncul berurutan */
+.review-screen .review-dots { animation: ui-rise 420ms var(--ease) 120ms backwards; }
+.review-screen .controls { animation: ui-rise 420ms var(--ease) 180ms backwards; }
+.review-screen .hint { animation: ui-rise 420ms var(--ease) 240ms backwards; }
+
+/* Ekspor: panel kanan muncul bergantian */
+.export-page .xp-panel > * { animation: ui-fade-scale 420ms var(--ease) backwards; }
+.export-page .xp-panel > :nth-child(1) { animation-delay: 80ms; }
+.export-page .xp-panel > :nth-child(2) { animation-delay: 150ms; }
+.export-page .xp-panel > :nth-child(3) { animation-delay: 220ms; }
+.export-page .xp-meta,
+.export-page .xp-nav { animation: ui-rise 420ms var(--ease) 140ms backwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sorting-screen .top-bar,
+  .review-screen .top-bar,
+  .export-page .top-bar,
+  .review-screen .review-dots,
+  .review-screen .controls,
+  .review-screen .hint,
+  .export-page .xp-panel > *,
+  .export-page .xp-meta,
+  .export-page .xp-nav { animation: none !important; }
+  button,
+  .side-card,
+  .setup-card,
+  .setup-row,
+  .xp-mode,
+  .filter-opt,
+  .roll-progress-fill,
+  .progress-ring circle,
+  .toast-bar > span { transition: none !important; }
+  .tray-dropdown-list,
+  .shortcuts-modal-body { scroll-behavior: auto; }
+}
