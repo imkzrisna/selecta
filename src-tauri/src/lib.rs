@@ -59,7 +59,6 @@ const STANDARD_EXT: &[&str] = &[
     "jpg", "jpeg", "jfif", "png", "tiff", "tif", "bmp", "webp", "gif", "jp2", "psd", "ico",
     "tga",
 ];
-const PDF_EXT: &[&str] = &["pdf"];
 const VIDEO_EXT: &[&str] = &[
     "mp4", "mov", "m4v", "avi", "mkv", "webm", "mpg", "mpeg", "3gp", "wmv", "flv", "mts",
     "m2ts", "ogv",
@@ -68,8 +67,6 @@ const VIDEO_EXT: &[&str] = &[
 fn kind_for_ext(ext: &str) -> Option<&'static str> {
     if STANDARD_EXT.contains(&ext) || RAW_HEIC_EXT.contains(&ext) {
         Some("image")
-    } else if PDF_EXT.contains(&ext) {
-        Some("pdf")
     } else if VIDEO_EXT.contains(&ext) {
         Some("video")
     } else {
@@ -220,10 +217,6 @@ fn get_preview(path: String, app: AppHandle, is_prefetch: Option<bool>, backgrou
         .and_then(|e| e.to_str())
         .unwrap_or("")
         .to_lowercase();
-
-    if PDF_EXT.contains(&ext.as_str()) {
-        return Err("PDF_PREVIEW_UNSUPPORTED".into());
-    }
 
     if VIDEO_EXT.contains(&ext.as_str()) {
         return Err("VIDEO_PREVIEW_UNSUPPORTED".into());
@@ -1143,6 +1136,13 @@ mod tests {
             w.write_all(data).unwrap();
         }
         w.finish().unwrap();
+    }
+
+    #[test]
+    fn pdf_is_no_longer_listed() {
+        assert_eq!(kind_for_ext("pdf"), None);
+        assert_eq!(kind_for_ext("jpg"), Some("image"));
+        assert_eq!(kind_for_ext("mp4"), Some("video"));
     }
 
     #[test]

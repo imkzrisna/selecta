@@ -104,7 +104,7 @@ function App() {
   // Filter jenis media yang ditampilkan di stack sorting. Bisa diganti
   // kapan saja SETELAH folder dipilih (di top-bar layar sorting), bukan
   // di layar setup. Item jenis lain tetap ada di `queue`, cuma disembunyikan.
-  const [mediaFilter, setMediaFilter] = useState<"all" | PhotoKind>("all");
+  const [mediaFilter, setMediaFilter] = useState<"all" | PhotoKind>("image");
   const [queue, setQueue] = useState<PhotoEntry[]>([]);
   const [totalLoaded, setTotalLoaded] = useState(0);
   // Progress ASLI dari prefetch (bukan timer palsu) — ditampilkan di
@@ -618,7 +618,7 @@ function App() {
       holdRef.current = null;
       history.current = [];
       setCanUndo(false);
-      setMediaFilter("all");
+      setMediaFilter(photos.some((p) => p.kind === "image") ? "image" : "video");
       let startQueue = photos;
       let startSelected: PhotoEntry[] = [];
       let startRenames: Record<string, string> = {};
@@ -1498,7 +1498,7 @@ function App() {
       // (spam keyboard/drag) lolos sebelum React sempat re-render exitDir.
       if (
         exitInProgress.current ||
-        queue.length === 0 ||
+        visibleQueue.length === 0 ||
         isProcessing ||
         exitDir ||
         loadingPreview
@@ -2652,7 +2652,7 @@ function App() {
                     />
                   )}
 
-                {!loadingPreview && !previewSrc && queue.length === 0 && (
+                {!loadingPreview && !previewSrc && visibleQueue.length === 0 && (
                   <div
                     className="preview-placeholder empty-state"
                     style={{ zIndex: STACK_DEPTH + 1 }}
@@ -2660,9 +2660,13 @@ function App() {
                     <span className="empty-glyph" aria-hidden="true">
                       <TrayGlyph large />
                     </span>
-                    <span className="empty-title">Tumpukan habis</span>
+                    <span className="empty-title">
+                      {queue.length > 0 ? "Tidak ada lagi di pilihan ini" : "Tumpukan habis"}
+                    </span>
                     <span className="hint-inline">
-                      Klik &quot;Selesai&quot; untuk melihat hasil roll ini.
+                      {queue.length > 0
+                        ? "Masih ada jenis lain di antrean, pindah lewat pilihan di atas."
+                        : <>Klik &quot;Selesai&quot; untuk melihat hasil roll ini.</>}
                     </span>
                   </div>
                 )}

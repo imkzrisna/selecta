@@ -1,4 +1,3 @@
-import FilterMenu from "./FilterMenu";
 import { ProgressRing } from "./Dials";
 import type { PhotoEntry, PhotoKind } from "../../lib/types";
 
@@ -15,6 +14,24 @@ type Props = {
   onFinish: () => void;
 };
 
+const ImageIcon = () => (
+  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="2" y="3" width="12" height="10" rx="2" />
+    <circle cx="6" cy="7" r="1.1" />
+    <path d="m3 12 3.5-3.5 2.5 2.5 1.5-1.5L13 12" />
+  </svg>
+);
+const PlayIcon = () => (
+  <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+    <path d="M6 4.5v7l5.5-3.5z" />
+  </svg>
+);
+
+const KINDS = [
+  { value: "image", label: "Foto", icon: <ImageIcon /> },
+  { value: "video", label: "Video", icon: <PlayIcon /> },
+] as const;
+
 export default function SortingTopBar(p: Props) {
   const { queue } = p;
   return (
@@ -29,17 +46,26 @@ export default function SortingTopBar(p: Props) {
         <span className="stat-value">{p.selectedCount}</span> / {p.totalLoaded}{" "}
         terpilih
       </span>
-      <FilterMenu
-        value={p.mediaFilter}
-        onChange={p.setMediaFilter}
-        disabled={p.isProcessing || p.isExiting}
-        counts={{
-          all: queue.length,
-          image: queue.filter((x) => x.kind === "image").length,
-          pdf: queue.filter((x) => x.kind === "pdf").length,
-          video: queue.filter((x) => x.kind === "video").length,
-        }}
-      />
+      <div className="segmented" role="radiogroup" aria-label="Jenis media">
+        {KINDS.map((k) => (
+          <button
+            key={k.value}
+            type="button"
+            role="radio"
+            aria-checked={p.mediaFilter === k.value}
+            className={`segmented-opt${p.mediaFilter === k.value ? " is-active" : ""}`}
+            disabled={p.isProcessing || p.isExiting}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => p.setMediaFilter(k.value)}
+          >
+            <span className="filter-ico" aria-hidden="true">{k.icon}</span>
+            <span>{k.label}</span>
+            <span className="segmented-count">
+              {queue.filter((x) => x.kind === k.value).length}
+            </span>
+          </button>
+        ))}
+      </div>
       <div className="top-bar-actions">
         <button
           className="ghost-btn help-btn"
