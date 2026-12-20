@@ -262,6 +262,8 @@ function App() {
     }
   });
   const sortModeRef = useRef<SortMode>(sortMode);
+  // Foto depan yang muncul karena urutan diganti: animasi naik dan ubah ukuran dimatikan.
+  const [reorderPath, setReorderPath] = useState<string | null>(null);
   sortModeRef.current = sortMode;
   // Tanggal ubah per file, dipakai saat urutan diganti di tengah sortir.
   const fileMods = useRef<Map<string, number>>(new Map());
@@ -390,6 +392,8 @@ function App() {
     next.forEach((p, i) => origIdx.current.set(p.path, base + i + 1));
     holdRef.current = null;
     batchToastKey.current = 0;
+    const front = mediaFilter === "all" ? next[0] : next.find((x) => x.kind === mediaFilter);
+    setReorderPath(front?.path ?? null);
     setQueue(next);
   };
 
@@ -679,6 +683,11 @@ function App() {
         : queue.filter((p) => p.kind === mediaFilter),
     [queue, mediaFilter],
   );
+
+  useEffect(() => {
+    if (reorderPath && visibleQueue[0]?.path !== reorderPath) setReorderPath(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reorderPath, visibleQueue[0]?.path]);
 
   // Siapkan thumbnail PDF/video untuk beberapa kartu teratas lebih awal.
   useEffect(() => {
@@ -2519,7 +2528,7 @@ function App() {
               </div>
 
               <div
-                className={`preview-box${isExiting ? " is-exiting" : ""}${burst ? " is-burst" : ""}${!isExiting && undoAnim ? " undo-back-active" : ""}`} style={{ ["--undo-ms" as string]: undoAnim?.ms ? `${undoAnim.ms}ms` : "420ms" } as React.CSSProperties}
+                className={`preview-box${isExiting ? " is-exiting" : ""}${burst ? " is-burst" : ""}${!isExiting && undoAnim ? " undo-back-active" : ""}${reorderPath && current?.path === reorderPath ? " is-reorder" : ""}`} style={{ ["--undo-ms" as string]: undoAnim?.ms ? `${undoAnim.ms}ms` : "420ms" } as React.CSSProperties}
               >
                 {/* sheets waiting underneath — back to front so the top photo lands last.
                   Pakai visibleQueue supaya konsisten dengan filter jenis media aktif. */}

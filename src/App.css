@@ -5813,3 +5813,24 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
   .quick-ico.is-swap-sort { animation: none; }
 }
+
+/* =====================================================
+   Ganti urutan foto: foto depan langsung tampil, tanpa naik dari belakang
+   dan tanpa bingkai yang meluncur ke ukuran baru. Hanya fade tipis.
+   Berlaku selama foto itu masih di depan; keputusan berikutnya kembali normal.
+   ===================================================== */
+@keyframes reorder-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.preview-box.is-reorder .preview-card:not(.is-ghost):not([class*="exit-"]):not([class*="undo-"]) {
+  animation: reorder-fade 160ms ease-out !important;
+}
+.preview-box.is-reorder .preview-photo-inner,
+.preview-box.is-reorder .stack-sheet {
+  animation: none !important;
+  transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .preview-box.is-reorder .preview-card { animation: none !important; }
+}
