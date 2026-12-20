@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { SortMode, UndoMode } from "../../lib/types";
+import Presence from "./Presence";
 
 type Id = "sort" | "undo";
 type Opt = { value: string; title: string; desc: string };
@@ -187,6 +188,7 @@ export default function SideQuickMenu(p: Props) {
       {renderBtn("sort")}
       {renderBtn("undo")}
 
+      <Presence show={!!open} ms={140}>
       {open && (
         <div
           key={open}
@@ -234,6 +236,7 @@ export default function SideQuickMenu(p: Props) {
           )}
         </div>
       )}
+      </Presence>
     </div>
   );
 }

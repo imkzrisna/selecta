@@ -6117,3 +6117,50 @@ button:focus-visible {
   .tray-dropdown-list,
   .shortcuts-modal-body { scroll-behavior: auto; }
 }
+
+/* =====================================================
+   Animasi keluar (Presence) dan panel masuk yang lebih lembut.
+   Memakai properti translate/scale terpisah supaya tidak menimpa transform yang ada.
+   ===================================================== */
+.presence { display: contents; }
+.presence.is-leaving { pointer-events: none; }
+
+@keyframes ov-out { to { opacity: 0; } }
+@keyframes pop-out { to { opacity: 0; scale: 0.97; translate: 0 6px; } }
+@keyframes pop-in { from { opacity: 0; scale: 0.97; translate: 0 -6px; } }
+@keyframes ui-rise-t { from { opacity: 0; translate: 0 10px; } }
+
+/* Masuk */
+.info-panel { animation: pop-in 220ms var(--ease) backwards; }
+.shortcuts-modal-backdrop { animation: lightbox-in 180ms ease-out; }
+.zoom-toolbar,
+.zoom-close { animation: ui-rise-t 320ms var(--ease) 120ms backwards; }
+
+/* Latar modal sedikit kabur (hapus dua baris ini kalau terasa berat) */
+.photo-lightbox,
+.shortcuts-modal-backdrop {
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+/* Keluar */
+.presence.is-leaving .shortcuts-modal-backdrop,
+.presence.is-leaving .photo-lightbox,
+.presence.is-leaving .zoom-viewer {
+  animation: ov-out 180ms ease-in forwards;
+}
+.presence.is-leaving .shortcuts-modal,
+.presence.is-leaving .photo-lightbox-card,
+.presence.is-leaving .info-panel {
+  animation: pop-out 180ms ease-in forwards;
+}
+.presence.is-leaving > .quick-pop { animation: pop-out 140ms ease-in forwards; }
+.presence.is-leaving > .tray-dropdown { animation: ov-out 150ms ease-in forwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  .info-panel,
+  .shortcuts-modal-backdrop,
+  .zoom-toolbar,
+  .zoom-close,
+  .presence.is-leaving * { animation: none !important; }
+}

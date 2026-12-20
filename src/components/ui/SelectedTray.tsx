@@ -1,5 +1,6 @@
 import type { Dispatch, RefObject, SetStateAction, MutableRefObject } from "react";
 import type { PhotoEntry } from "../../lib/types";
+import Presence from "./Presence";
 
 type Props = {
   trayRef: RefObject<HTMLDivElement | null>;
@@ -48,6 +49,7 @@ export default function SelectedTray({
           <span className="tray-label">Terpilih</span>
         </button>
 
+        <Presence show={trayOpen && selectedPhotos.length > 0} ms={150}>
         {trayOpen && selectedPhotos.length > 0 && (
           <div className="tray-dropdown">
             <div className="tray-dropdown-header">
@@ -101,6 +103,7 @@ export default function SelectedTray({
             </div>
           </div>
         )}
+        </Presence>
       </div>
   );
 }

@@ -52,6 +52,7 @@ import {
 } from "./lib/utils";
 import { sortPhotos } from "./lib/sortPhotos";
 import SideQuickMenu from "./components/ui/SideQuickMenu";
+import Presence from "./components/ui/Presence";
 import PdfViewer from "./components/media/PdfViewer";
 import VideoViewer from "./components/media/VideoViewer";
 import ImageZoomViewer from "./components/media/ImageZoomViewer";
@@ -2311,6 +2312,7 @@ function App() {
     <>
       <ZoomBadge percent={pinch.percent} />
       {inspectSrc && <InspectOverlay src={inspectSrc} />}
+      <Presence show={!!fullViewPhoto}>
       {fullViewPhoto && (
         <div
           className="photo-lightbox"
@@ -2360,7 +2362,8 @@ function App() {
           </div>
         </div>
       )}
-
+      </Presence>
+      <Presence show={!!zoomPhoto}>
       {zoomPhoto && (
         <ImageZoomViewer
           src={
@@ -2374,6 +2377,7 @@ function App() {
           onClose={() => setZoomPhoto(null)}
         />
       )}
+      </Presence>
     </>
   );
 
@@ -2710,15 +2714,18 @@ function App() {
       )}
 
       {/* PDF full viewer — dibuka dari tombol "Lihat PDF" */}
-      {shortcutsOpen && (
+      <Presence show={shortcutsOpen}>
         <ShortcutsModal onClose={() => setShortcutsOpen(false)} />
-      )}
+      </Presence>
 
-      {infoOpen && visibleQueue[0] && <InfoPanel photo={visibleQueue[0]} />}
+      <Presence show={infoOpen && !!visibleQueue[0]} ms={160}>
+        {visibleQueue[0] ? <InfoPanel photo={visibleQueue[0]} /> : null}
+      </Presence>
 
       {viewerOverlays}
 
       {/* Lightbox: a larger look at a photo picked from the tray dropdown. */}
+      <Presence show={!!viewingPhoto}>
       {viewingPhoto && (
         <div
           className="photo-lightbox"
@@ -2762,6 +2769,7 @@ function App() {
           </div>
         </div>
       )}
+      </Presence>
     </div>
   );
 }
