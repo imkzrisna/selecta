@@ -262,6 +262,9 @@ function App() {
     }
   });
   const sortModeRef = useRef<SortMode>(sortMode);
+  // Pendar tepi layar tiap keputusan tercatat (dimatikan saat burst).
+  const [edgeFlash, setEdgeFlash] = useState<{ dir: "left" | "right"; n: number } | null>(null);
+  const edgeFlashN = useRef(0);
   // Foto depan yang muncul karena urutan diganti: animasi naik dan ubah ukuran dimatikan.
   const [reorderPath, setReorderPath] = useState<string | null>(null);
   sortModeRef.current = sortMode;
@@ -1137,6 +1140,7 @@ function App() {
     (photo: PhotoEntry) => {
       setQueue((prev) => [...prev.filter((p) => p.path !== photo.path), photo]);
       recordHistory({ type: "reject", photo });
+      if (!burstRef.current) setEdgeFlash({ dir: "left", n: ++edgeFlashN.current });
     },
     [recordHistory],
   );
@@ -1196,6 +1200,7 @@ function App() {
         ...prev.filter((p) => p.path !== photo.path),
       ]);
       recordHistory({ type: "select", photo });
+      if (!burstRef.current) setEdgeFlash({ dir: "right", n: ++edgeFlashN.current });
       // Denyut tray saat kartu mendarat, bukan saat keputusan dicatat.
       window.setTimeout(() => {
         setTrayBump(true);
@@ -2650,6 +2655,14 @@ function App() {
         </aside>
       </div>
 
+      {edgeFlash && (
+        <span
+          key={edgeFlash.n}
+          className={`decision-edge is-${edgeFlash.dir}`}
+          aria-hidden="true"
+        />
+      )}
+
       {/* Selected tally — click it to see the photos picked so far. */}
       <SelectedTray
         trayRef={trayRef}
@@ -2667,7 +2680,7 @@ function App() {
       {!immersive && (
         <button
           type="button"
-          className="finish-fab"
+          className={`finish-fab${selectedCount > 0 ? " is-ready" : ""}`}
           onClick={finishSorting}
           disabled={isProcessing}
           aria-label="Selesai, lanjut ke review"

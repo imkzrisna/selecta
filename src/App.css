@@ -5916,3 +5916,94 @@ button.primary:active:not(:disabled) {
   .setup-row.is-filled .setup-chevron { animation: none !important; }
   button.primary { transition: none; }
 }
+
+/* =====================================================
+   Umpan balik keyboard
+   ===================================================== */
+/* Petunjuk tombol: menyala dan menekan sesaat saat tombolnya ditekan */
+.sorting-key-hint kbd {
+  transition:
+    background 220ms ease,
+    border-color 220ms ease,
+    color 220ms ease;
+}
+@keyframes kbd-press-a {
+  0% { transform: none; }
+  30% { transform: translateY(2px) scale(0.92); }
+  100% { transform: none; }
+}
+@keyframes kbd-press-b {
+  0% { transform: none; }
+  30% { transform: translateY(2px) scale(0.92); }
+  100% { transform: none; }
+}
+.sorting-key-hint kbd.p0 { animation: kbd-press-a 260ms var(--ease); }
+.sorting-key-hint kbd.p1 { animation: kbd-press-b 260ms var(--ease); }
+.sorting-key-hint kbd.is-hit-left {
+  background: var(--reject-soft);
+  border-color: var(--reject);
+  color: var(--reject);
+}
+.sorting-key-hint kbd.is-hit-right {
+  background: var(--selected-soft);
+  border-color: var(--selected);
+  color: var(--selected);
+}
+.sorting-key-hint kbd.is-hit-undo,
+.sorting-key-hint kbd.is-hit-full,
+.sorting-key-hint kbd.is-hit-help {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* Pendar tepi layar saat keputusan tercatat: merah di kiri (lewati), hijau di kanan (pilih) */
+@keyframes edge-flash {
+  0% { opacity: 0; }
+  22% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.decision-edge {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  width: 140px;
+  pointer-events: none;
+  z-index: 45;
+  opacity: 0;
+  animation: edge-flash 380ms ease-out;
+}
+.decision-edge.is-left {
+  left: 0;
+  background: linear-gradient(to right, rgba(227, 93, 91, 0.16), transparent);
+}
+.decision-edge.is-right {
+  right: 0;
+  background: linear-gradient(to left, rgba(34, 160, 107, 0.16), transparent);
+}
+
+/* Tombol Selesai: redup sampai ada foto terpilih, lalu membesar halus */
+@media (min-width: 1201px) {
+  .finish-fab {
+    transition:
+      opacity 240ms var(--ease),
+      background var(--dur-fast) var(--ease),
+      border-color var(--dur-fast) var(--ease),
+      transform var(--dur-fast) var(--ease);
+  }
+  .finish-fab:not(.is-ready):not(:disabled) { opacity: 0.5; }
+  @keyframes fab-pop {
+    0% { transform: scale(0.9); }
+    55% { transform: scale(1.1); }
+    100% { transform: none; }
+  }
+  .finish-fab.is-ready { animation: fab-pop 340ms var(--ease); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sorting-key-hint kbd,
+  .sorting-key-hint kbd.p0,
+  .sorting-key-hint kbd.p1 { animation: none; transition: none; }
+  .decision-edge { display: none; }
+  .finish-fab.is-ready { animation: none; }
+}
