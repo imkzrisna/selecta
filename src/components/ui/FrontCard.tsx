@@ -15,7 +15,7 @@ type Props = {
   exitDir: ExitDirection;
   isExiting: boolean;
   burst: boolean;
-  undoAnim: { path: string; kind: "from-tray" | "from-back"; x?: number; y?: number; ms?: number } | null;
+  undoAnim: { path: string; kind: "from-tray" | "from-back" | "nav-next"; x?: number; y?: number; ms?: number } | null;
   stackDepth: number;
   enterRot: number;
   onExitAnimationEnd: () => void;

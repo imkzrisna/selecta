@@ -18,6 +18,8 @@ export function flyGhost(
   ghost.querySelectorAll(".is-fade-in").forEach((el) => el.classList.remove("is-fade-in"));
   ghost.style.transform = "";
   ghost.style.zIndex = String(zIndex);
+  // Undo: durasi ghost mengikuti animasi kartu yang kembali.
+  if (dir === "undo") ghost.style.animationDuration = `${ms}ms`;
   ghost.style.setProperty("--start-x", "0px");
   ghost.style.setProperty("--start-rot", "0deg");
   if (dir === "nav-next" || dir === "nav-prev" || dir === "undo") {
