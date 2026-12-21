@@ -552,19 +552,40 @@ fn safe_component(s: &str) -> Result<String, String> {
     Ok(t.to_string())
 }
 
-// Pindahkan file: rename; kalau beda disk, salin lalu hapus yang lama.
+// Pindahkan file: rename; kalau beda disk, salin, verifikasi, baru hapus yang lama.
 fn move_file(src: &str, dst: &Path) -> Result<(), String> {
+    // Jangan pernah menimpa file yang sudah ada.
+    if dst.exists() {
+        return Err("File tujuan sudah ada".into());
+    }
     if fs::rename(src, dst).is_ok() {
         return Ok(());
     }
-    let want = fs::metadata(src).map_err(|e| e.to_string())?.len();
-    fs::copy(src, dst).map_err(|e| e.to_string())?;
-    let got = fs::metadata(dst).map(|m| m.len()).unwrap_or(0);
-    if got != want {
-        let _ = fs::remove_file(dst);
-        return Err("Ukuran hasil salinan tidak cocok, file asli dipertahankan".into());
+    copy_verified_then_remove(src, dst)
+}
+
+// File asli hanya dihapus kalau salinannya identik per byte.
+fn copy_verified_then_remove(src: &str, dst: &Path) -> Result<(), String> {
+    if dst.exists() {
+        return Err("File tujuan sudah ada".into());
     }
-    fs::remove_file(src).map_err(|e| e.to_string())
+    let result = (|| -> Result<(), String> {
+        fs::copy(src, dst).map_err(|e| e.to_string())?;
+        // Paksa data tertulis ke disk sebelum file asli dihapus.
+        #[cfg(unix)]
+        fs::File::open(dst)
+            .and_then(|f| f.sync_all())
+            .map_err(|e| e.to_string())?;
+        let mut a = fs::File::open(src).map_err(|e| e.to_string())?;
+        let mut b = fs::File::open(dst).map_err(|e| e.to_string())?;
+        streams_equal(&mut a, &mut b)?;
+        fs::remove_file(src).map_err(|e| e.to_string())
+    })();
+    // Gagal di tahap mana pun: buang salinan, file asli tetap ada.
+    if result.is_err() && Path::new(src).exists() {
+        let _ = fs::remove_file(dst);
+    }
+    result
 }
 
 // Bandingkan dua aliran data sampai habis. Err berisi alasan kalau berbeda.
@@ -1191,6 +1212,37 @@ mod tests {
         move_file(&src, &dst).unwrap();
         assert!(!Path::new(&src).exists());
         assert_eq!(fs::read(&dst).unwrap(), data);
+    }
+
+    #[test]
+    fn copy_fallback_keeps_every_byte() {
+        let t = Tmp::new("copy");
+        let data: Vec<u8> = (0..=255u8).cycle().take(600_000).collect();
+        let src = t.file("a.bin", &data);
+        let dst = t.0.join("b.bin");
+        copy_verified_then_remove(&src, &dst).unwrap();
+        assert!(!Path::new(&src).exists());
+        assert_eq!(fs::read(&dst).unwrap(), data);
+    }
+
+    #[test]
+    fn move_never_overwrites() {
+        let t = Tmp::new("nooverwrite");
+        let src = t.file("a.jpg", b"baru");
+        let dst = t.file("b.jpg", b"lama");
+        assert!(move_file(&src, Path::new(&dst)).is_err());
+        assert!(copy_verified_then_remove(&src, Path::new(&dst)).is_err());
+        assert_eq!(fs::read(&src).unwrap(), b"baru");
+        assert_eq!(fs::read(&dst).unwrap(), b"lama");
+    }
+
+    #[test]
+    fn failed_copy_leaves_nothing_behind() {
+        let t = Tmp::new("fail");
+        let dst = t.0.join("b.jpg");
+        let src = t.0.join("tidak-ada.jpg");
+        assert!(copy_verified_then_remove(&src.to_string_lossy(), &dst).is_err());
+        assert!(!dst.exists());
     }
 
     #[test]
