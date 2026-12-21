@@ -1503,6 +1503,23 @@ function App() {
   // sini karena eksekusi animasinya sekarang di runExit.
   const triggerExit = useCallback(
     (direction: "left" | "right", fast = false) => {
+      // Foto terakhir: melewati tidak mengubah apa pun, cukup geser lalu kembali.
+      if (direction === "left" && visibleQueue.length === 1) {
+        const card = cardRef.current;
+        if (!card || card.getAnimations().some((a) => a.id === "solo")) return;
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        const anim = card.animate(
+          [
+            { transform: "translateX(0) rotate(0deg)" },
+            { transform: "translateX(-9%) rotate(-3deg)", offset: 0.35 },
+            { transform: "translateX(2%) rotate(0.5deg)", offset: 0.72 },
+            { transform: "translateX(0) rotate(0deg)" },
+          ],
+          { duration: 420, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+        );
+        anim.id = "solo";
+        return;
+      }
       // loadingPreview: jangan biarkan user swipe kartu yang gambarnya
       // sendiri belum selesai dimuat (baik via tombol maupun keyboard) —
       // mencegah kebingungan "kartu hilang" karena foto belum sempat
