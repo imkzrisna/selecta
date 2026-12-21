@@ -6342,3 +6342,15 @@ input, textarea {
   background: var(--surface-sunken);
 }
 .setup-screen button.restore-link:disabled { opacity: 0.6; cursor: wait; }
+
+/* Pilihan "Sertakan subfolder" */
+.sub-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+.sub-toggle input { accent-color: var(--accent); }

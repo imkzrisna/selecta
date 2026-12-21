@@ -8,6 +8,8 @@ type Props = {
   toasts: ReactNode;
   sourceFolder: string;
   onPickSource: () => void;
+  includeSub: boolean;
+  onIncludeSub: (v: boolean) => void;
   onStart: () => void;
   cacheBytes: number | null;
   confirmClear: boolean;
@@ -82,6 +84,11 @@ export default function SetupScreen(p: Props) {
           </span>
         </button>
       </div>
+
+      <label className="sub-toggle">
+        <input type="checkbox" checked={p.includeSub} onChange={(e) => p.onIncludeSub(e.target.checked)} />
+        Sertakan subfolder
+      </label>
 
       <button className="primary" disabled={!ready || restoring} onClick={p.onStart}>
         {ready ? "Mulai Sortir" : "Pilih folder sumber dulu"}

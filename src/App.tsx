@@ -98,6 +98,7 @@ const UNDO_HELD_MS = 300;
 function App() {
   const [stage, setStage] = useState<Stage>("setup");
   const [sourceFolder, setSourceFolder] = useState<string>("");
+  const [includeSub, setIncludeSub] = useState(false);
   const {
     destFolder, setDestFolder, exportMode, setExportMode, exportZipName, setExportZipName,
     exportOutput, setExportOutput, pickDestFolder, runExport,
@@ -519,13 +520,14 @@ function App() {
     try {
       const listed = await invoke<PhotoEntry[]>("list_photos", {
         folder: sourceFolder,
+        recursive: includeSub,
       });
       // Urutkan dari file paling baru (tanggal diubah) ke paling lama.
       let photos = listed;
       try {
         const meta = await invoke<{ path: string; modified: number; size: number }[]>(
           "scan_media",
-          { folder: sourceFolder },
+          { folder: sourceFolder, recursive: includeSub },
         );
         fileSizes.current = new Map(meta.map((m) => [m.path, m.size]));
         const mod = new Map(meta.map((m) => [m.path, m.modified]));
@@ -2328,6 +2330,8 @@ function App() {
         toasts={ToastStack}
         sourceFolder={sourceFolder}
         onPickSource={pickSourceFolder}
+        includeSub={includeSub}
+        onIncludeSub={setIncludeSub}
         onStart={startSorting}
         cacheBytes={cache.cacheBytes}
         confirmClear={cache.confirmClear}
