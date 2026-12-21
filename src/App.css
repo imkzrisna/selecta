@@ -6258,3 +6258,31 @@ button.primary:hover:not(:disabled) { box-shadow: 0 6px 18px rgba(47, 91, 255, 0
 .quick-opt-desc,
 .setup-keys,
 .xp-hint { font-size: 12px; }
+
+/* =====================================================
+   Tidak ada yang bisa ditarik atau diblok: semua kontrol lewat keyboard
+   ===================================================== */
+img, video, canvas {
+  -webkit-user-drag: none;
+  user-drag: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.tray-thumb img,
+.photo-lightbox-img-wrap img,
+.stack-sheet-thumb,
+.preview-img { pointer-events: none; }
+.filmstrip,
+.preview-box,
+.preview-card,
+.stack-sheet,
+.tray-thumb,
+.photo-lightbox-img-wrap,
+.zoom-viewer {
+  -webkit-user-select: none;
+  user-select: none;
+}
+input, textarea {
+  -webkit-user-select: text;
+  user-select: text;
+}

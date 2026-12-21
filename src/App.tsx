@@ -2285,6 +2285,20 @@ function App() {
 
   const cache = useCacheManager(stage);
 
+  // Tidak ada yang bisa ditarik: seret bawaan WebView (gambar ke Finder/desktop)
+  // dan menjatuhkan file ke jendela dimatikan. Semua kontrol lewat keyboard.
+  useEffect(() => {
+    const stop = (e: Event) => e.preventDefault();
+    window.addEventListener("dragstart", stop);
+    window.addEventListener("dragover", stop);
+    window.addEventListener("drop", stop);
+    return () => {
+      window.removeEventListener("dragstart", stop);
+      window.removeEventListener("dragover", stop);
+      window.removeEventListener("drop", stop);
+    };
+  }, []);
+
   // Cek ketajaman: tahan Z untuk melihat foto asli 1:1, lepas untuk kembali.
   const [inspectSrc, setInspectSrc] = useState<string | null>(null);
   useEffect(() => {
