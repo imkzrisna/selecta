@@ -771,6 +771,17 @@ fn export_files(
         // 0 = semua file sudah masuk ZIP, sekarang diverifikasi.
         let _ = app.emit("export-progress", (0, items.len()));
         let verified = verify_zip(&zip_path, &moves);
+        let safe: Vec<usize> = (0..moves.len()).filter(|&i| verified[i].is_ok()).collect();
+        if !safe.is_empty() {
+            let log = serde_json::json!({
+                "mode": mode,
+                "byName": true,
+                "zip": zip_path.to_string_lossy(),
+                "moves": safe.iter().map(|&i| &moves[i]).collect::<Vec<_>>(),
+                "mtimes": safe.iter().map(|&i| mtimes[i]).collect::<Vec<_>>(),
+            });
+            write_export_log(&app, &log.to_string())?;
+        }
         let mut keep: Vec<bool> = Vec::with_capacity(moves.len());
         for (i, (src, _)) in moves.iter().enumerate() {
             match &verified[i] {
@@ -813,6 +824,8 @@ fn export_files(
                 let out = unique_path(&target, &it.name);
                 move_file(&it.path, &out)?;
                 moves.push((it.path.clone(), out.to_string_lossy().to_string()));
+                let log = serde_json::json!({ "mode": mode, "byName": true, "zip": null, "moves": moves, "mtimes": [] });
+                let _ = write_export_log(&app, &log.to_string());
                 Ok(())
             })();
             match res {
@@ -843,7 +856,14 @@ fn export_log_path(app: &AppHandle) -> Result<PathBuf, String> {
 }
 
 fn write_export_log(app: &AppHandle, data: &str) -> Result<(), String> {
-    fs::write(export_log_path(app)?, data).map_err(|e| e.to_string())
+    write_atomic(&export_log_path(app)?, data)
+}
+
+// Tulis ke file sementara lalu rename, supaya log tidak pernah setengah jadi.
+fn write_atomic(path: &Path, data: &str) -> Result<(), String> {
+    let tmp = path.with_extension("tmp");
+    fs::write(&tmp, data).map_err(|e| e.to_string())?;
+    fs::rename(&tmp, path).map_err(|e| e.to_string())
 }
 
 #[derive(Serialize)]
@@ -1236,6 +1256,16 @@ mod tests {
         let mut out = Vec::new();
         entry.read_to_end(&mut out).unwrap();
         assert_eq!(out, data);
+    }
+
+    #[test]
+    fn write_atomic_replaces_and_leaves_no_temp() {
+        let t = Tmp::new("atomic");
+        let log = t.0.join("last.json");
+        write_atomic(&log, "satu").unwrap();
+        write_atomic(&log, "dua").unwrap();
+        assert_eq!(fs::read_to_string(&log).unwrap(), "dua");
+        assert!(!log.with_extension("tmp").exists());
     }
 
     #[test]
