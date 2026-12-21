@@ -375,6 +375,7 @@ function App() {
           }, ttl),
         );
       };
+      document.querySelector(".last-pill")?.remove();
       setToasts((cur) => {
         const same = cur.find((n) => (key ? n.key === key : n.message === message));
         if (same) {
@@ -383,7 +384,9 @@ function App() {
         }
         const id = ++toastId;
         arm(id);
-        return [...cur, { id, message, kind, key, ttl, ...extra }].slice(-3);
+        // Satu notifikasi saja; hanya error yang dipertahankan di sampingnya.
+        const errors = cur.filter((n) => n.kind === "error");
+        return [...errors, { id, message, kind, key, ttl, ...extra }].slice(-2);
       });
     },
     [],
@@ -1523,6 +1526,7 @@ function App() {
           anim.id = "solo";
         }
         box.querySelector(".last-pill")?.remove();
+        setToasts((x) => x.filter((n) => n.kind === "error"));
         const others = queue.length - 1;
         const pill = document.createElement("div");
         pill.className = "last-pill";
