@@ -669,6 +669,11 @@ fn check_export_name(name: &str, src: &str) -> Result<(), String> {
     Ok(())
 }
 
+// Foto/video sudah terkompresi: simpan apa adanya supaya cepat.
+fn export_zip_options() -> zip::write::SimpleFileOptions {
+    zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored)
+}
+
 #[tauri::command]
 fn export_files(
     app: AppHandle,
@@ -706,8 +711,7 @@ fn export_files(
         let zip_path = unique_path(&target, &file_name);
         let file = fs::File::create(&zip_path).map_err(|e| e.to_string())?;
         let mut writer = zip::ZipWriter::new(file);
-        let opts = zip::write::SimpleFileOptions::default()
-            .compression_method(zip::CompressionMethod::Deflated);
+        let opts = export_zip_options();
         let mut used: std::collections::HashSet<String> = std::collections::HashSet::new();
         let mut zipped: Vec<String> = Vec::new();
         for it in &items {
@@ -1195,6 +1199,24 @@ mod tests {
     fn video_thumbs_do_not_collide() {
         assert_ne!(video_thumb_name("/f/a.mp4"), video_thumb_name("/f/a.mov"));
         assert_ne!(video_thumb_name("/f/a.mp4"), video_thumb_name("/g/a.mp4"));
+    }
+
+    #[test]
+    fn export_zip_stores_bytes_uncompressed() {
+        let t = Tmp::new("stored");
+        let zp = t.0.join("x.zip");
+        let data = vec![7u8; 100_000];
+        let mut w = zip::ZipWriter::new(fs::File::create(&zp).unwrap());
+        w.start_file("a.jpg", export_zip_options()).unwrap();
+        w.write_all(&data).unwrap();
+        w.finish().unwrap();
+
+        let mut ar = zip::ZipArchive::new(fs::File::open(&zp).unwrap()).unwrap();
+        let mut entry = ar.by_name("a.jpg").unwrap();
+        assert_eq!(entry.compressed_size(), data.len() as u64);
+        let mut out = Vec::new();
+        entry.read_to_end(&mut out).unwrap();
+        assert_eq!(out, data);
     }
 
     #[test]
