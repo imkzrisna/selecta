@@ -1,4 +1,7 @@
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { ask, message } from "@tauri-apps/plugin-dialog";
 import { FolderGlyph } from "../ui/Glyphs";
 
 type Props = {
@@ -19,6 +22,36 @@ const fmtSize = (b: number) =>
 
 export default function SetupScreen(p: Props) {
   const ready = !!p.sourceFolder;
+  const [canRestore, setCanRestore] = useState(false);
+  const [restoring, setRestoring] = useState(false);
+
+  useEffect(() => {
+    invoke<boolean>("has_export_log").then(setCanRestore).catch(() => {});
+  }, []);
+
+  const restore = async () => {
+    const yes = await ask("File dari ekspor terakhir akan dikembalikan ke folder sumber.", {
+      title: "Kembalikan ekspor",
+      kind: "warning",
+      okLabel: "Kembalikan",
+      cancelLabel: "Batal",
+    });
+    if (!yes) return;
+    setRestoring(true);
+    try {
+      const r = await invoke<{ restored: number; failed: string[] }>("undo_last_export");
+      const lines = [`${r.restored} file dikembalikan.`, ...r.failed.slice(0, 8)];
+      await message(lines.join("\n"), {
+        title: r.failed.length ? `${r.failed.length} file gagal` : "Selesai",
+        kind: r.failed.length ? "error" : "info",
+      });
+      setCanRestore(r.failed.length > 0);
+    } catch (e) {
+      await message(String(e), { title: "Gagal mengembalikan", kind: "error" });
+    } finally {
+      setRestoring(false);
+    }
+  };
   return (
     <div className="container setup-screen">
       {p.toasts}
@@ -50,9 +83,15 @@ export default function SetupScreen(p: Props) {
         </button>
       </div>
 
-      <button className="primary" disabled={!ready} onClick={p.onStart}>
+      <button className="primary" disabled={!ready || restoring} onClick={p.onStart}>
         {ready ? "Mulai Sortir" : "Pilih folder sumber dulu"}
       </button>
+
+      {canRestore && (
+        <button type="button" className="ghost-btn" disabled={restoring} onClick={restore}>
+          {restoring ? "Mengembalikan…" : "Kembalikan ekspor terakhir"}
+        </button>
+      )}
 
       <div className="setup-keys">
         <span><kbd>←</kbd> lewati</span>
