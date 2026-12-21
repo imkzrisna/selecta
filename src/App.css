@@ -6410,3 +6410,38 @@ input, textarea {
 @media (prefers-reduced-motion: reduce) {
   .toast-stack .toast.toast-wait .toast-ico { animation: none; }
 }
+
+/* Kartu "Kembalikan ekspor terakhir" */
+.setup-screen button.restore-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(100%, 420px);
+  padding: 12px 16px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease, translate 0.2s ease;
+}
+.setup-screen button.restore-card:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  translate: 0 -1px;
+}
+.setup-screen button.restore-card:disabled { opacity: 0.6; cursor: wait; }
+.restore-ico {
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.restore-text { display: flex; flex: 1; flex-direction: column; gap: 2px; }
+.restore-text strong { font-size: 13px; font-weight: 600; }
+.restore-text span { font-size: 12px; color: var(--muted); }
+.restore-chevron { color: var(--muted); font-size: 18px; }
