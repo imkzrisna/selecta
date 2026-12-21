@@ -374,6 +374,11 @@ fn ffmpeg_bin() -> String {
     "ffmpeg".to_string()
 }
 
+// Nama cache dari path lengkap, supaya a.mp4 dan a.mov tidak saling menimpa.
+fn video_thumb_name(path: &str) -> String {
+    format!("{}.jpg", cache::hash_path(path))
+}
+
 // 2b. Generate thumbnail JPG dari video pakai ffmpeg (ambil 1 frame).
 //     Beda dari get_preview: ini khusus video, dan mengembalikan error
 //     yang jelas kalau ffmpeg tidak ada di sistem, supaya frontend bisa
@@ -394,11 +399,7 @@ fn get_video_thumbnail(path: String) -> Result<String, String> {
     let tmp_dir = std::env::temp_dir().join("selecta-video-thumb");
     fs::create_dir_all(&tmp_dir).map_err(|e| e.to_string())?;
 
-    let file_stem = p
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .unwrap_or("thumb");
-    let out_path = tmp_dir.join(format!("{}.jpg", file_stem));
+    let out_path = tmp_dir.join(video_thumb_name(&path));
 
     // Ambil 1 frame di detik ke-1 (fallback ke frame pertama kalau video
     // lebih pendek dari itu — ffmpeg otomatis clamp ke durasi video).
@@ -1180,6 +1181,12 @@ mod tests {
         assert_eq!(kind_for_ext("pdf"), None);
         assert_eq!(kind_for_ext("jpg"), Some("image"));
         assert_eq!(kind_for_ext("mp4"), Some("video"));
+    }
+
+    #[test]
+    fn video_thumbs_do_not_collide() {
+        assert_ne!(video_thumb_name("/f/a.mp4"), video_thumb_name("/f/a.mov"));
+        assert_ne!(video_thumb_name("/f/a.mp4"), video_thumb_name("/g/a.mp4"));
     }
 
     #[test]
