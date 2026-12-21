@@ -1,3 +1,4 @@
+import { formatFailed } from "./lib/exportErrors";
 import {
   useState,
   useEffect,
@@ -1870,11 +1871,7 @@ function App() {
       });
       if (res.failed.length > 0) {
         console.warn("Export gagal sebagian:", res.failed);
-        // Tampilkan nama file (tanpa path panjang) beserta alasannya.
-        const lines = res.failed.slice(0, 8).map((f) => "• " + f.replace(/^.*\/(?=[^/]*: )/, ""));
-        const more = res.failed.length - lines.length;
-        if (more > 0) lines.push(`…dan ${more} file lainnya.`);
-        await message(lines.join("\n"), {
+        await message(formatFailed(res.failed), {
           title: `Gagal mengekspor ${res.failed.length} file`,
           kind: "error",
         });
