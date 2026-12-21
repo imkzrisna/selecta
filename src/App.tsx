@@ -7,7 +7,7 @@ import {
   useReducer,
 } from "react";
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
-import { open, ask } from "@tauri-apps/plugin-dialog";
+import { open, ask, message } from "@tauri-apps/plugin-dialog";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import "./App.css";
 import { CARD_POP_IN_MS, NORMAL_EXIT_MS, BURST_IDLE_MS, BURST_GATE_MS, MAX_PENDING_BURST, UNDO_BACK_MS, UNDO_TRAY_MS, burstExitMs } from "./lib/motion";
@@ -1870,7 +1870,14 @@ function App() {
       });
       if (res.failed.length > 0) {
         console.warn("Export gagal sebagian:", res.failed);
-        pushToast(`Gagal mengekspor ${res.failed.length} file.`);
+        // Tampilkan nama file (tanpa path panjang) beserta alasannya.
+        const lines = res.failed.slice(0, 8).map((f) => "• " + f.replace(/^.*\/(?=[^/]*: )/, ""));
+        const more = res.failed.length - lines.length;
+        if (more > 0) lines.push(`…dan ${more} file lainnya.`);
+        await message(lines.join("\n"), {
+          title: `Gagal mengekspor ${res.failed.length} file`,
+          kind: "error",
+        });
       }
       if (res.ok > 0) {
         setExportOutput(res.output);
