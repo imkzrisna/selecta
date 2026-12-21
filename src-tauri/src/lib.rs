@@ -74,9 +74,26 @@ fn kind_for_ext(ext: &str) -> Option<&'static str> {
     }
 }
 
+// Isi folder; kalau recursive, termasuk subfolder. Folder tersembunyi dan library dilewati.
+fn media_files(dir: &Path, recursive: bool) -> Result<Vec<PathBuf>, String> {
+    fs::read_dir(dir).map_err(|e| e.to_string())?;
+    let skip = |name: &str| {
+        let n = name.to_lowercase();
+        n.starts_with('.') || [".photoslibrary", ".lrdata", ".app"].iter().any(|x| n.ends_with(x))
+    };
+    Ok(walkdir::WalkDir::new(dir)
+        .min_depth(1)
+        .max_depth(if recursive { usize::MAX } else { 1 })
+        .into_iter()
+        .filter_entry(|e| !(e.file_type().is_dir() && skip(&e.file_name().to_string_lossy())))
+        .filter_map(|e| e.ok())
+        .map(|e| e.into_path())
+        .collect())
+}
+
 // 1. List semua foto + PDF + video di folder yang dipilih
 #[tauri::command]
-fn list_photos(folder: String) -> Result<Vec<PhotoEntry>, String> {
+fn list_photos(folder: String, recursive: Option<bool>) -> Result<Vec<PhotoEntry>, String> {
     let mut entries: Vec<PhotoEntry> = Vec::new();
     let dir = Path::new(&folder);
 
@@ -84,9 +101,7 @@ fn list_photos(folder: String) -> Result<Vec<PhotoEntry>, String> {
         return Err("Folder tidak valid".into());
     }
 
-    for entry in fs::read_dir(dir).map_err(|e| e.to_string())? {
-        let entry = entry.map_err(|e| e.to_string())?;
-        let path = entry.path();
+    for path in media_files(dir, recursive.unwrap_or(false))? {
         if path.is_file() {
             if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
                 let ext_lower = ext.to_lowercase();
@@ -126,7 +141,7 @@ struct MediaIndexEntry {
 // disk. Tidak men-generate apa pun di sini — murni membaca metadata file
 // dan membandingkan dengan index.json yang ada.
 #[tauri::command]
-fn scan_media(folder: String, app: AppHandle) -> Result<Vec<MediaIndexEntry>, String> {
+fn scan_media(folder: String, app: AppHandle, recursive: Option<bool>) -> Result<Vec<MediaIndexEntry>, String> {
     let dir = Path::new(&folder);
     if !dir.is_dir() {
         return Err("Folder tidak valid".into());
@@ -135,9 +150,7 @@ fn scan_media(folder: String, app: AppHandle) -> Result<Vec<MediaIndexEntry>, St
     let index: CacheIndex = cache::load_index(&app);
     let mut entries: Vec<MediaIndexEntry> = Vec::new();
 
-    for entry in fs::read_dir(dir).map_err(|e| e.to_string())? {
-        let entry = entry.map_err(|e| e.to_string())?;
-        let path = entry.path();
+    for path in media_files(dir, recursive.unwrap_or(false))? {
         if !path.is_file() {
             continue;
         }
@@ -150,7 +163,7 @@ fn scan_media(folder: String, app: AppHandle) -> Result<Vec<MediaIndexEntry>, St
             None => continue,
         };
 
-        let metadata = entry.metadata().map_err(|e| e.to_string())?;
+        let metadata = fs::metadata(&path).map_err(|e| e.to_string())?;
         let size = metadata.len();
         let modified = metadata
             .modified()
@@ -1266,6 +1279,19 @@ mod tests {
         write_atomic(&log, "dua").unwrap();
         assert_eq!(fs::read_to_string(&log).unwrap(), "dua");
         assert!(!log.with_extension("tmp").exists());
+    }
+
+    #[test]
+    fn media_files_respects_recursive_and_skips_hidden() {
+        let t = Tmp::new("walk");
+        t.file("a.jpg", b"1");
+        for d in ["sub", ".hidden", "X.photoslibrary"] {
+            fs::create_dir_all(t.0.join(d)).unwrap();
+            fs::write(t.0.join(d).join("b.jpg"), b"2").unwrap();
+        }
+        let count = |r| media_files(&t.0, r).unwrap().iter().filter(|p| p.is_file()).count();
+        assert_eq!(count(false), 1);
+        assert_eq!(count(true), 2);
     }
 
     #[test]
