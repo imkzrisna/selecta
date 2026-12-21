@@ -1,5 +1,3 @@
-import { listen } from "@tauri-apps/api/event";
-import { formatFailed } from "./lib/exportErrors";
 import {
   useState,
   useEffect,
@@ -9,9 +7,10 @@ import {
   useReducer,
 } from "react";
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
-import { open, ask, message } from "@tauri-apps/plugin-dialog";
+import { open, ask } from "@tauri-apps/plugin-dialog";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import "./App.css";
+import { useExport } from "./hooks/useExport";
 import { useToasts } from "./hooks/useToasts";
 import ToastList from "./components/ui/ToastList";
 import { CARD_POP_IN_MS, NORMAL_EXIT_MS, BURST_IDLE_MS, BURST_GATE_MS, MAX_PENDING_BURST, UNDO_BACK_MS, UNDO_TRAY_MS, burstExitMs } from "./lib/motion";
@@ -47,8 +46,6 @@ import type {
 import {
   seededOffset,
   cacheSet,
-  splitName,
-  cleanBase,
   longKindOf,
   shapeRatio,
 } from "./lib/utils";
@@ -101,7 +98,10 @@ const UNDO_HELD_MS = 300;
 function App() {
   const [stage, setStage] = useState<Stage>("setup");
   const [sourceFolder, setSourceFolder] = useState<string>("");
-  const [destFolder, setDestFolder] = useState<string>("");
+  const {
+    destFolder, setDestFolder, exportMode, setExportMode, exportZipName, setExportZipName,
+    exportOutput, setExportOutput, pickDestFolder, runExport,
+  } = useExport();
   // Filter jenis media yang ditampilkan di stack sorting. Bisa diganti
   // kapan saja SETELAH folder dipilih (di top-bar layar sorting), bukan
   // di layar setup. Item jenis lain tetap ada di `queue`, cuma disembunyikan.
@@ -158,9 +158,6 @@ function App() {
   // Nama baru (tanpa ekstensi) per path, diterapkan saat Simpan.
   const [renames, setRenames] = useState<Record<string, string>>({});
   // Pengaturan export.
-  const [exportMode, setExportMode] = useState<"original" | "zip">("original");
-  const [exportZipName, setExportZipName] = useState("Selecta-export");
-  const [exportOutput, setExportOutput] = useState("");
 
   // drag state (not React state, to avoid re-render thrash while dragging)
   const cardRef = useRef<HTMLDivElement>(null);
@@ -373,17 +370,6 @@ function App() {
   };
 
   // --- Pilih folder tujuan (foto yang dipilih) ---
-  const pickDestFolder = async () => {
-    const selected = await open({
-      directory: true,
-      multiple: false,
-      title: "Pilih folder tujuan untuk foto terpilih",
-      canCreateDirectories: true,
-    });
-    if (selected && typeof selected === "string") {
-      setDestFolder(selected);
-    }
-  };
 
   // --- Prefetch background: begitu sorting dimulai, langsung mulai
   // memuat preview SEMUA foto (bukan cuma yang dekat current), dengan
@@ -1768,70 +1754,19 @@ function App() {
       pushToast("Tinjau semua foto sebelum ekspor.");
       return;
     }
-    const n = reviewAll.length;
-    const msg =
-      exportMode === "zip"
-        ? `Kemas ${n} file menjadi ZIP di:\n${destFolder}\n\nSetelah ZIP jadi, file asli dihapus dari folder sumber. Kamu masih bisa mengembalikannya lewat "Kembalikan ekspor".`
-        : `Pindahkan ${n} file ke:\n${destFolder}\n\nFile asli dipindah dari folder sumber. Kamu masih bisa mengembalikannya lewat "Kembalikan ekspor".`;
-    const yes = await ask(msg, {
-      title: "Konfirmasi ekspor",
-      kind: "warning",
-      okLabel: "Ekspor",
-      cancelLabel: "Batal",
-    });
-    if (!yes) return;
-    setIsProcessing(true);
-    try {
-      const items = reviewAll.map((p) => {
-        const r = renames[p.path];
-        const base = r === undefined ? "" : cleanBase(r);
-        return {
-          path: p.path,
-          name: base ? base + splitName(p.name).ext : p.name,
-        };
-      });
-      const stopProgress = await listen<[number, number]>("export-progress", ({ payload: [done, total] }) => {
-        pushToast(
-          done ? `${done} / ${total} file` : "Memeriksa hasil ZIP",
-          "wait",
-          "export-progress",
-          3600000,
-          { title: "Mengekspor", progress: done ? (done - 1) / total : 1 },
-        );
-      });
-      const res = await invoke<{
-        output: string;
-        ok: number;
-        failed: string[];
-      }>("export_files", {
-        items,
-        destFolder,
-        newFolder: null,
-        mode: exportMode,
-        zipName: exportMode === "zip" ? cleanBase(exportZipName) || null : null,
-      }).finally(() => {
-        stopProgress();
-        dismissToast("export-progress");
-      });
-      if (res.failed.length > 0) {
-        console.warn("Export gagal sebagian:", res.failed);
-        await message(formatFailed(res.failed), {
-          title: `Gagal mengekspor ${res.failed.length} file`,
-          kind: "error",
-        });
-      }
-      if (res.ok > 0) {
-        setExportOutput(res.output);
-        invoke("clear_session", { key: sourceFolder }).catch(() => {});
+    await runExport({
+      reviewAll,
+      renames,
+      sourceFolder,
+      pushToast,
+      dismissToast,
+      setIsProcessing,
+      onDone: () => {
         history.current = [];
         setCanUndo(false);
         setStage("done");
-      }
-    } catch (e) {
-      pushToast(String(e), "error");
-    } finally {
-      setIsProcessing(false);
-    }
+      },
+    });
   };
 
   // --- Antrean review: ← ke belakang, → ACC, ↓ keluarkan dari terpilih ---
