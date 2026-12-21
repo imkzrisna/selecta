@@ -60,13 +60,21 @@ export default function VideoViewer({ path, compact = false, onDimensionsChange 
   }, [path, compact]);
 
   if (compact) {
+    // Markup sama dengan kartu foto supaya ukuran, bingkai, dan animasinya identik.
+    if (!thumb && !failed) {
+      return (
+        <div className="front-wait">
+          <DelayedSpinner size="28" stroke="3" speed="0.9" color="#3d63ff" />
+        </div>
+      );
+    }
     return (
-      <div className="video-viewer video-viewer-compact">
+      <>
         {thumb ? (
           <img
             src={thumb}
-            alt=""
-            className={"video-thumb-img" + (waited.current ? " is-fade-in" : "")}
+            alt={fileNameFromPath(path)}
+            className={"preview-img" + (waited.current ? " is-fade-in" : "")}
             draggable={false}
             onLoad={(e) => {
               const img = e.currentTarget;
@@ -75,23 +83,14 @@ export default function VideoViewer({ path, compact = false, onDimensionsChange 
               }
             }}
           />
-        ) : failed ? (
-          <div className="video-thumb-fallback" />
         ) : (
-          <div className="front-wait">
-            <DelayedSpinner size="28" stroke="3" speed="0.9" color="#3d63ff" />
+          <div className="video-viewer video-viewer-compact">
+            <div className="video-thumb-fallback" />
           </div>
         )}
-        {(thumb || failed) && (
-          <>
-            <span className="video-thumb-badge mono">VIDEO</span>
-            <span className="video-thumb-play" aria-hidden="true">
-              ▶
-            </span>
-            <span className="video-thumb-name mono">{fileNameFromPath(path)}</span>
-          </>
-        )}
-      </div>
+        <span className="back-thumb-badge mono">VIDEO</span>
+        <span className="video-thumb-play" aria-hidden="true">▶</span>
+      </>
     );
   }
 
