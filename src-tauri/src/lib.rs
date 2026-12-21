@@ -384,7 +384,7 @@ fn video_thumb_name(path: &str) -> String {
 //     yang jelas kalau ffmpeg tidak ada di sistem, supaya frontend bisa
 //     fallback ke ikon generik tanpa nge-hang.
 #[tauri::command(async)]
-fn get_video_thumbnail(path: String) -> Result<String, String> {
+fn get_video_thumbnail(path: String, app: AppHandle) -> Result<String, String> {
     let p = Path::new(&path);
     let ext = p
         .extension()
@@ -396,17 +396,34 @@ fn get_video_thumbnail(path: String) -> Result<String, String> {
         return Err("Bukan file video".into());
     }
 
-    let tmp_dir = std::env::temp_dir().join("selecta-video-thumb");
-    fs::create_dir_all(&tmp_dir).map_err(|e| e.to_string())?;
+    // Nama cache memuat ukuran dan waktu ubah: video berubah = thumbnail baru.
+    let meta = fs::metadata(p).map_err(|e| e.to_string())?;
+    let modified = meta
+        .modified()
+        .ok()
+        .and_then(|m| m.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let key = format!("{}_{}", meta.len(), modified);
+    let cached = cache::cache_dir(&app)?
+        .join("thumbs")
+        .join(video_thumb_name(&path))
+        .with_extension(format!("{}.jpg", key));
+    let to_data_url = |bytes: Vec<u8>| {
+        format!("data:image/jpeg;base64,{}", general_purpose::STANDARD.encode(bytes))
+    };
+    if let Ok(bytes) = fs::read(&cached) {
+        if !bytes.is_empty() {
+            return Ok(to_data_url(bytes));
+        }
+    }
 
-    // Nama unik per panggilan supaya dua proses ffmpeg tidak saling menimpa.
+    // Tulis ke file sementara dulu supaya cache tidak pernah setengah jadi.
     let uniq = std::time::SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_nanos())
         .unwrap_or(0);
-    let out_path = tmp_dir
-        .join(video_thumb_name(&path))
-        .with_extension(format!("{}.jpg", uniq));
+    let out_path = cached.with_extension(format!("{}.part.jpg", uniq));
 
     // Ambil 1 frame di detik ke-1; kalau videonya lebih pendek, pakai frame pertama.
     let mut error = String::new();
@@ -430,9 +447,8 @@ fn get_video_thumbnail(path: String) -> Result<String, String> {
     }
 
     let bytes = fs::read(&out_path).map_err(|e| e.to_string())?;
-    let _ = fs::remove_file(&out_path);
-    let b64 = general_purpose::STANDARD.encode(bytes);
-    Ok(format!("data:image/jpeg;base64,{}", b64))
+    fs::rename(&out_path, &cached).map_err(|e| e.to_string())?;
+    Ok(to_data_url(bytes))
 }
 
 // 3. Pindahkan (move) foto/PDF/video yang dipilih ke folder tujuan
