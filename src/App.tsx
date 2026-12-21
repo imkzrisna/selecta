@@ -1507,6 +1507,17 @@ function App() {
       if (direction === "left" && visibleQueue.length === 1) {
         const card = cardRef.current;
         if (!card || card.getAnimations().some((a) => a.id === "solo")) return;
+        const label = visibleQueue[0].kind === "video" ? "video" : "foto";
+        const others = queue.length - 1;
+        pushToast(
+          others > 0
+            ? `Tekan → untuk memilih. Masih ada ${others} file di tab lain.`
+            : "Tekan → untuk memilih, atau lanjut ke review.",
+          "info",
+          "last-card",
+          2500,
+          { title: `Ini ${label} terakhir` },
+        );
         if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
         const anim = card.animate(
           [
