@@ -646,6 +646,20 @@ fn verify_zip(zip_path: &Path, moves: &[(String, String)]) -> Vec<Result<(), Str
         .collect()
 }
 
+// Tolak nama yang bisa keluar dari folder tujuan atau membuat file tersembunyi.
+fn check_export_name(name: &str, src: &str) -> Result<(), String> {
+    let original = Path::new(src).file_name().and_then(|n| n.to_str());
+    if name.trim().is_empty()
+        || name.contains(['/', '\\', '\0'])
+        || name == "."
+        || name == ".."
+        || (name.starts_with('.') && original != Some(name))
+    {
+        return Err("Nama file tidak valid".into());
+    }
+    Ok(())
+}
+
 #[tauri::command]
 fn export_files(
     app: AppHandle,
@@ -690,6 +704,7 @@ fn export_files(
         for it in &items {
             let mut aborted: Result<(), String> = Ok(());
             let res: Result<String, String> = (|| {
+                check_export_name(&it.name, &it.path)?;
                 // Buka file dulu, supaya kegagalan tidak meninggalkan entri kosong.
                 let mut f = fs::File::open(&it.path).map_err(|e| e.to_string())?;
                 let len = f.metadata().map_err(|e| e.to_string())?.len();
@@ -762,6 +777,7 @@ fn export_files(
     } else {
         for it in &items {
             let res: Result<(), String> = (|| {
+                check_export_name(&it.name, &it.path)?;
                 let out = unique_path(&target, &it.name);
                 move_file(&it.path, &out)?;
                 moves.push((it.path.clone(), out.to_string_lossy().to_string()));
@@ -1191,6 +1207,19 @@ mod tests {
         t.file("a.jpg", b"1");
         assert_eq!(unique_path(&t.0, "a.jpg"), t.0.join("a_1.jpg"));
         assert_eq!(unique_path(&t.0, "b.jpg"), t.0.join("b.jpg"));
+    }
+
+    #[test]
+    fn export_name_blocks_bad_names() {
+        for bad in ["", "  ", ".", "..", "../x.jpg", "a/b.jpg", "a\\b.jpg", ".jpg"] {
+            assert!(check_export_name(bad, "/f/IMG.jpg").is_err(), "{}", bad);
+        }
+    }
+
+    #[test]
+    fn export_name_allows_normal_and_original_names() {
+        assert!(check_export_name("Liburan 1.jpg", "/f/IMG.jpg").is_ok());
+        assert!(check_export_name("._IMG.jpg", "/f/._IMG.jpg").is_ok());
     }
 
     #[test]
