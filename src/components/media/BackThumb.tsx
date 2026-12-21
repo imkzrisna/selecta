@@ -118,3 +118,15 @@ export function prefetchThumb(kind: "pdf" | "video", path: string) {
   if (cache.has(path) || failed.has(path)) return;
   loadThumb(kind, path).catch(() => failed.add(path));
 }
+
+// Siapkan thumbnail sampai benar-benar siap tampil (sudah di-decode). Hasilnya rasio gambar.
+export async function warmThumb(kind: "pdf" | "video", path: string): Promise<number | null> {
+  try {
+    const img = new Image();
+    img.src = await loadThumb(kind, path);
+    await img.decode();
+    return img.naturalHeight ? img.naturalWidth / img.naturalHeight : null;
+  } catch {
+    return null; // gagal: kartu memakai fallback, jangan menahan layar persiapan
+  }
+}

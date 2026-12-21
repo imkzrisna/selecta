@@ -56,7 +56,7 @@ import Presence from "./components/ui/Presence";
 import PdfViewer from "./components/media/PdfViewer";
 import VideoViewer from "./components/media/VideoViewer";
 import ImageZoomViewer from "./components/media/ImageZoomViewer";
-import { prefetchThumb } from "./components/media/BackThumb";
+import { prefetchThumb, warmThumb } from "./components/media/BackThumb";
 
 const STACK_DEPTH = 2; // hanya 1 sheet yang tampil membelakangi current
 const HISTORY_LIMIT = 5000;
@@ -686,6 +686,20 @@ function App() {
         );
         gen = prefetchGeneration.current;
       });
+      // Thumbnail video pertama harus siap sebelum masuk sortir (maksimal tunggu 8 detik).
+      const firstVideos = startQueue.filter((p) => p.kind === "video").slice(0, 6);
+      await Promise.race([
+        Promise.all(
+          firstVideos.map(async (p) => {
+            const r = await warmThumb("video", p.path);
+            if (r && gen === prefetchGeneration.current) {
+              setStackAspectRatios((prev) => ({ ...prev, [p.path]: r }));
+            }
+          }),
+        ),
+        new Promise((resolve) => window.setTimeout(resolve, 8000)),
+      ]);
+      if (gen !== prefetchGeneration.current) return;
       // Tahan layar persiapan sebentar supaya angka sempat bergulir ke 100%.
       // Minimal 1000ms sejak layar muncul, dan minimal 550ms setelah foto siap.
       const readyN = startQueue
