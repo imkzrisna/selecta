@@ -1301,7 +1301,7 @@ function App() {
         !exitDir
       ) {
         pushToast(
-          "Mode batal hanya mengembalikan foto yang dilewati, belum ada yang bisa dibatalkan.",
+          "Belum ada foto dilewati.",
           "info",
           "undo-queue-empty",
           2500,
