@@ -616,7 +616,7 @@ function App() {
         console.warn("Gagal mengurutkan berdasarkan tanggal:", e);
       }
       if (photos.length === 0) {
-        pushToast("Tidak ada foto ditemukan di folder tersebut.");
+        pushToast("Folder tidak berisi foto atau video.");
         return;
       }
       origIdx.current = new Map(photos.map((p, i) => [p.path, i + 1]));
@@ -946,7 +946,7 @@ function App() {
         dismissToast("batch-press");
         forceCacheRerender();
         pushToast(
-          `Foto ${h.from} sampai ${h.to} siap. Kamu masih di foto ${h.at}, silakan lanjut.`, "success", "batch-start", 2500, { title: "Batch siap" },
+          `Foto ${h.from}–${h.to}.`, "success", "batch-start", 2500, { title: "Foto siap" },
         );
       }
       if (!h.readyAt) h.readyAt = performance.now();
@@ -1832,7 +1832,7 @@ function App() {
   const exportFiles = async () => {
     if (isProcessing || selectedPhotos.length === 0 || !destFolder) return;
     if (!reviewReady) {
-      pushToast("ACC semua foto dulu sebelum ekspor.");
+      pushToast("Tinjau semua foto sebelum ekspor.");
       return;
     }
     const n = reviewAll.length;
@@ -1870,7 +1870,7 @@ function App() {
       });
       if (res.failed.length > 0) {
         console.warn("Export gagal sebagian:", res.failed);
-        pushToast(`${res.failed.length} file gagal diekspor.`);
+        pushToast(`Gagal mengekspor ${res.failed.length} file.`);
       }
       if (res.ok > 0) {
         setExportOutput(res.output);
@@ -2380,7 +2380,7 @@ function App() {
         return;
       const url = frontFull.current.get(cur.path);
       if (!url) {
-        pushToast("Foto asli belum siap, coba lagi sebentar.", "info", "inspect-wait", 1500);
+        pushToast("Foto asli masih dimuat.", "info", "inspect-wait", 1500);
         return;
       }
       e.preventDefault();
