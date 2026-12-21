@@ -375,7 +375,6 @@ function App() {
           }, ttl),
         );
       };
-      document.querySelector(".last-pill")?.remove();
       setToasts((cur) => {
         const same = cur.find((n) => (key ? n.key === key : n.message === message));
         if (same) {
@@ -384,9 +383,12 @@ function App() {
         }
         const id = ++toastId;
         arm(id);
-        // Satu notifikasi saja; hanya error yang dipertahankan di sampingnya.
-        const errors = cur.filter((n) => n.kind === "error");
-        return [...errors, { id, message, kind, key, ttl, ...extra }].slice(-2);
+        // Dua slot tetap: proses (wait) di atas, satu notifikasi lain di bawah.
+        const wait = kind === "wait";
+        const keep = cur.filter((n) => n.kind === "error" || (n.kind === "wait") !== wait);
+        return [...keep, { id, message, kind, key, ttl, ...extra }]
+          .sort((a, b) => Number(b.kind === "wait") - Number(a.kind === "wait"))
+          .slice(0, 3);
       });
     },
     [],
@@ -1525,19 +1527,14 @@ function App() {
           );
           anim.id = "solo";
         }
-        box.querySelector(".last-pill")?.remove();
-        setToasts((x) => x.filter((n) => n.kind === "error"));
         const others = queue.length - 1;
-        const pill = document.createElement("div");
-        pill.className = "last-pill";
-        pill.setAttribute("role", "status");
-        const title = document.createElement("strong");
-        title.textContent = visibleQueue[0].kind === "video" ? "Video terakhir" : "Foto terakhir";
-        const hint = document.createElement("span");
-        hint.textContent = others > 0 ? `→ pilih · ${others} lagi di tab lain` : "→ untuk memilih";
-        pill.append(title, hint);
-        box.appendChild(pill);
-        window.setTimeout(() => pill.remove(), 2200);
+        pushToast(
+          others > 0 ? `→ pilih · ${others} lagi di tab lain` : "→ untuk memilih",
+          "info",
+          "last-card",
+          2200,
+          { title: visibleQueue[0].kind === "video" ? "Video terakhir" : "Foto terakhir" },
+        );
         return;
       }
       // loadingPreview: jangan biarkan user swipe kartu yang gambarnya
