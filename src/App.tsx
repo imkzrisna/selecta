@@ -976,11 +976,11 @@ function App() {
       if (batchToastKey.current === from) return;
       batchToastKey.current = from;
       pushToast(
-        `Foto ${from} sampai ${to} sedang diproses.`,
+        `Foto ${from}–${to}.`,
         "wait",
         "batch-start",
         20000,
-        { title: "Menyiapkan batch berikutnya", progress: 0 },
+        { title: "Memuat foto", progress: 0 },
       );
     }, 200);
     return () => window.clearInterval(id);
@@ -1006,7 +1006,7 @@ function App() {
     if (!isLockedRef.current()) return;
     if (false && bFrom && batchToastKey.current !== bFrom) {
       batchToastKey.current = bFrom;
-      pushToast(`Foto ${bFrom} sampai ${Math.min(bFrom + BATCH_SIZE - 1, totalLoaded)} sedang diproses.`, "wait", "batch-start", 20000, { title: "Menyiapkan batch berikutnya", progress: 0 });
+      pushToast(`Foto ${bFrom}–${Math.min(bFrom + BATCH_SIZE - 1, totalLoaded)}.`, "wait", "batch-start", 20000, { title: "Memuat foto", progress: 0 });
     }
     };
     const list = visibleQueue
@@ -1040,11 +1040,11 @@ function App() {
         if (doneN % 4 === 0 || cursor >= list.length) forceCacheRerender();
         if (bFrom && doneN < list.length && doneN % 2 === 0 && isLockedRef.current()) {
           pushToast(
-            `Foto ${bFrom} sampai ${Math.min(bFrom + BATCH_SIZE - 1, totalLoaded)} sedang diproses (${doneN}/${list.length}).`,
+            `Foto ${bFrom}–${Math.min(bFrom + BATCH_SIZE - 1, totalLoaded)} (${doneN}/${list.length}).`,
             "wait",
             "batch-start",
             20000,
-            { title: "Menyiapkan batch berikutnya", progress: doneN / list.length },
+            { title: "Memuat foto", progress: doneN / list.length },
           );
         }
         if (!urgentNow()) await sleep(60);
@@ -1703,14 +1703,14 @@ function App() {
           notified: false,
           toastAt: now,
         };
-        pushToast("Sebentar ya, posisimu aman.", "info", "batch-hold", 2500, { title: `Tertahan di foto ${h.at}` });
+        pushToast(`Foto ${h.at}`, "info", "batch-hold", 2500, { title: "Harap tunggu" });
       }
       if (h) {
         lastPressAt.current = now;
         nudgeN.current += 1;
         if (locked && now - h.toastAt > 250 && nudgeN.current <= 5) {
           h.toastAt = now;
-          pushToast("Sebentar ya, posisimu aman.", "info", "batch-hold", 2500, { title: `Tertahan di foto ${h.at}` });
+          pushToast(`Foto ${h.at}`, "info", "batch-hold", 2500, { title: "Harap tunggu" });
         }
         return;
       }
