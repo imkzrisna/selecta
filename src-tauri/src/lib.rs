@@ -37,7 +37,7 @@ fn release_prefetch_slot() {
 }
 use cache::{CacheIndex, PREVIEW_VERSION};
 use std::time::UNIX_EPOCH;
-use tauri::AppHandle;
+use tauri::{AppHandle, Emitter};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -689,7 +689,7 @@ fn export_zip_options() -> zip::write::SimpleFileOptions {
     zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn export_files(
     app: AppHandle,
     items: Vec<ExportItem>,
@@ -729,7 +729,8 @@ fn export_files(
         let opts = export_zip_options();
         let mut used: std::collections::HashSet<String> = std::collections::HashSet::new();
         let mut zipped: Vec<String> = Vec::new();
-        for it in &items {
+        for (i, it) in items.iter().enumerate() {
+            let _ = app.emit("export-progress", (i + 1, items.len()));
             let mut aborted: Result<(), String> = Ok(());
             let res: Result<String, String> = (|| {
                 check_export_name(&it.name, &it.path)?;
@@ -767,6 +768,8 @@ fn export_files(
         writer.finish().map_err(|e| e.to_string())?;
         // ZIP sudah jadi. Baca ulang dan bandingkan dengan file asli SEBELUM
         // menghapus apa pun; yang tidak lolos tetap dipertahankan.
+        // 0 = semua file sudah masuk ZIP, sekarang diverifikasi.
+        let _ = app.emit("export-progress", (0, items.len()));
         let verified = verify_zip(&zip_path, &moves);
         let mut keep: Vec<bool> = Vec::with_capacity(moves.len());
         for (i, (src, _)) in moves.iter().enumerate() {
@@ -803,7 +806,8 @@ fn export_files(
         output = zip_path.to_string_lossy().to_string();
         zip_out = Some(output.clone());
     } else {
-        for it in &items {
+        for (i, it) in items.iter().enumerate() {
+            let _ = app.emit("export-progress", (i + 1, items.len()));
             let res: Result<(), String> = (|| {
                 check_export_name(&it.name, &it.path)?;
                 let out = unique_path(&target, &it.name);

@@ -1,3 +1,4 @@
+import { listen } from "@tauri-apps/api/event";
 import { formatFailed } from "./lib/exportErrors";
 import {
   useState,
@@ -1858,6 +1859,15 @@ function App() {
           name: base ? base + splitName(p.name).ext : p.name,
         };
       });
+      const stopProgress = await listen<[number, number]>("export-progress", ({ payload: [done, total] }) => {
+        pushToast(
+          done ? `${done} / ${total} file` : "Memeriksa hasil ZIP",
+          "wait",
+          "export-progress",
+          3600000,
+          { title: "Mengekspor", progress: done ? (done - 1) / total : 1 },
+        );
+      });
       const res = await invoke<{
         output: string;
         ok: number;
@@ -1868,6 +1878,9 @@ function App() {
         newFolder: null,
         mode: exportMode,
         zipName: exportMode === "zip" ? cleanBase(exportZipName) || null : null,
+      }).finally(() => {
+        stopProgress();
+        dismissToast("export-progress");
       });
       if (res.failed.length > 0) {
         console.warn("Export gagal sebagian:", res.failed);
