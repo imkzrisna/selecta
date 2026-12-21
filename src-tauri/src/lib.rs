@@ -383,7 +383,7 @@ fn video_thumb_name(path: &str) -> String {
 //     Beda dari get_preview: ini khusus video, dan mengembalikan error
 //     yang jelas kalau ffmpeg tidak ada di sistem, supaya frontend bisa
 //     fallback ke ikon generik tanpa nge-hang.
-#[tauri::command]
+#[tauri::command(async)]
 fn get_video_thumbnail(path: String) -> Result<String, String> {
     let p = Path::new(&path);
     let ext = p
@@ -399,7 +399,14 @@ fn get_video_thumbnail(path: String) -> Result<String, String> {
     let tmp_dir = std::env::temp_dir().join("selecta-video-thumb");
     fs::create_dir_all(&tmp_dir).map_err(|e| e.to_string())?;
 
-    let out_path = tmp_dir.join(video_thumb_name(&path));
+    // Nama unik per panggilan supaya dua proses ffmpeg tidak saling menimpa.
+    let uniq = std::time::SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let out_path = tmp_dir
+        .join(video_thumb_name(&path))
+        .with_extension(format!("{}.jpg", uniq));
 
     // Ambil 1 frame di detik ke-1 (fallback ke frame pertama kalau video
     // lebih pendek dari itu — ffmpeg otomatis clamp ke durasi video).
@@ -424,6 +431,7 @@ fn get_video_thumbnail(path: String) -> Result<String, String> {
     }
 
     let bytes = fs::read(&out_path).map_err(|e| e.to_string())?;
+    let _ = fs::remove_file(&out_path);
     let b64 = general_purpose::STANDARD.encode(bytes);
     Ok(format!("data:image/jpeg;base64,{}", b64))
 }

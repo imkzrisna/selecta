@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
+import { peekThumb } from "./BackThumb";
+import { DelayedSpinner } from "../ui/DelayedSpinner";
 
 type VideoViewerProps = {
   path: string;
@@ -18,12 +20,14 @@ const thumbCache = new Map<string, string>();
 
 export default function VideoViewer({ path, compact = false, onDimensionsChange }: VideoViewerProps) {
   const src = useMemo(() => convertFileSrc(path), [path]);
-  const [thumb, setThumb] = useState<string>(thumbCache.get(path) ?? "");
+  const [thumb, setThumb] = useState<string>(thumbCache.get(path) ?? peekThumb(path) ?? "");
+  // Fade-in hanya kalau thumbnail sempat ditunggu (sama seperti foto).
+  const waited = useRef(!thumb);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     if (!compact) return;
-    const cached = thumbCache.get(path);
+    const cached = thumbCache.get(path) ?? peekThumb(path);
     if (cached) {
       setThumb(cached);
       setFailed(false);
@@ -62,7 +66,7 @@ export default function VideoViewer({ path, compact = false, onDimensionsChange 
           <img
             src={thumb}
             alt=""
-            className="video-thumb-img"
+            className={"video-thumb-img" + (waited.current ? " is-fade-in" : "")}
             draggable={false}
             onLoad={(e) => {
               const img = e.currentTarget;
@@ -74,7 +78,9 @@ export default function VideoViewer({ path, compact = false, onDimensionsChange 
         ) : failed ? (
           <div className="video-thumb-fallback" />
         ) : (
-          <div className="video-thumb-placeholder mono">Memuat thumbnail…</div>
+          <div className="front-wait">
+            <DelayedSpinner size="28" stroke="3" speed="0.9" color="#3d63ff" />
+          </div>
         )}
         {(thumb || failed) && (
           <>

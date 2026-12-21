@@ -116,8 +116,7 @@ export default function FrontCard(p: Props) {
                             ? " is-clickable"
                             : "") +
                           (skipResizeAnim ||
-                          current?.kind === "pdf" ||
-                          current?.kind === "video"
+                          current?.kind === "pdf"
                             ? " no-resize-anim"
                             : "")
                         }

@@ -6286,3 +6286,8 @@ input, textarea {
   -webkit-user-select: text;
   user-select: text;
 }
+
+.video-thumb-img.is-fade-in { animation: front-fade-in 200ms ease backwards; }
+@media (prefers-reduced-motion: reduce) {
+  .video-thumb-img.is-fade-in { animation: none; }
+}
