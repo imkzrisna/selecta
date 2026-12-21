@@ -408,26 +408,25 @@ fn get_video_thumbnail(path: String) -> Result<String, String> {
         .join(video_thumb_name(&path))
         .with_extension(format!("{}.jpg", uniq));
 
-    // Ambil 1 frame di detik ke-1 (fallback ke frame pertama kalau video
-    // lebih pendek dari itu — ffmpeg otomatis clamp ke durasi video).
-    let output = Command::new(ffmpeg_bin())
-        .args([
-            "-y",
-            "-ss", "1",
-            "-i", path.as_str(),
-            "-frames:v", "1",
-            "-vf", "scale='min(1280,iw)':-2",
-            "-q:v", "3",
-            out_path.to_str().unwrap(),
-        ])
-        .output()
-        .map_err(|e| format!("Gagal menjalankan ffmpeg (apakah sudah terinstall?): {}", e))?;
-
-    if !output.status.success() {
-        return Err(format!(
-            "ffmpeg gagal membuat thumbnail: {}",
-            String::from_utf8_lossy(&output.stderr)
-        ));
+    // Ambil 1 frame di detik ke-1; kalau videonya lebih pendek, pakai frame pertama.
+    let mut error = String::new();
+    for seek in ["1", "0"] {
+        let output = Command::new(ffmpeg_bin())
+            .args(["-y", "-ss", seek, "-i", path.as_str(), "-frames:v", "1"])
+            .args(["-vf", "scale='min(1280,iw)':-2", "-q:v", "3"])
+            .arg(&out_path)
+            .output()
+            .map_err(|e| format!("Gagal menjalankan ffmpeg (apakah sudah terinstall?): {}", e))?;
+        let made = fs::metadata(&out_path).map(|m| m.len() > 0).unwrap_or(false);
+        if output.status.success() && made {
+            error.clear();
+            break;
+        }
+        error = String::from_utf8_lossy(&output.stderr).to_string();
+    }
+    if !error.is_empty() {
+        let _ = fs::remove_file(&out_path);
+        return Err(format!("ffmpeg gagal membuat thumbnail: {}", error));
     }
 
     let bytes = fs::read(&out_path).map_err(|e| e.to_string())?;
