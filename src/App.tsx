@@ -1503,32 +1503,37 @@ function App() {
   // sini karena eksekusi animasinya sekarang di runExit.
   const triggerExit = useCallback(
     (direction: "left" | "right", fast = false) => {
-      // Foto terakhir: melewati tidak mengubah apa pun, cukup geser lalu kembali.
+      // Foto terakhir: melewati tidak mengubah apa pun, beri pantulan dan label.
       if (direction === "left" && visibleQueue.length === 1) {
         const card = cardRef.current;
-        if (!card || card.getAnimations().some((a) => a.id === "solo")) return;
-        const label = visibleQueue[0].kind === "video" ? "video" : "foto";
+        const box = card?.parentElement;
+        if (!card || !box || card.getAnimations().some((x) => x.id === "solo")) return;
+        const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (!calm) {
+          const anim = card.animate(
+            [
+              { translate: "0 0", rotate: "0deg", scale: "1" },
+              { translate: "-8% -2%", rotate: "-4deg", scale: "1.015", offset: 0.3 },
+              { translate: "2.5% 0", rotate: "1deg", scale: "0.995", offset: 0.6 },
+              { translate: "-0.8% 0", rotate: "-0.3deg", scale: "1", offset: 0.8 },
+              { translate: "0 0", rotate: "0deg", scale: "1" },
+            ],
+            { duration: 620, easing: "cubic-bezier(0.33, 1, 0.68, 1)" },
+          );
+          anim.id = "solo";
+        }
+        box.querySelector(".last-pill")?.remove();
         const others = queue.length - 1;
-        pushToast(
-          others > 0
-            ? `Tekan → untuk memilih. Masih ada ${others} file di tab lain.`
-            : "Tekan → untuk memilih, atau lanjut ke review.",
-          "info",
-          "last-card",
-          2500,
-          { title: `Ini ${label} terakhir` },
-        );
-        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-        const anim = card.animate(
-          [
-            { transform: "translateX(0) rotate(0deg)" },
-            { transform: "translateX(-9%) rotate(-3deg)", offset: 0.35 },
-            { transform: "translateX(2%) rotate(0.5deg)", offset: 0.72 },
-            { transform: "translateX(0) rotate(0deg)" },
-          ],
-          { duration: 420, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
-        );
-        anim.id = "solo";
+        const pill = document.createElement("div");
+        pill.className = "last-pill";
+        pill.setAttribute("role", "status");
+        const title = document.createElement("strong");
+        title.textContent = visibleQueue[0].kind === "video" ? "Video terakhir" : "Foto terakhir";
+        const hint = document.createElement("span");
+        hint.textContent = others > 0 ? `→ pilih · ${others} lagi di tab lain` : "→ untuk memilih";
+        pill.append(title, hint);
+        box.appendChild(pill);
+        window.setTimeout(() => pill.remove(), 2200);
         return;
       }
       // loadingPreview: jangan biarkan user swipe kartu yang gambarnya
