@@ -12,6 +12,8 @@ import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import { open, ask, message } from "@tauri-apps/plugin-dialog";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import "./App.css";
+import { useToasts } from "./hooks/useToasts";
+import ToastList from "./components/ui/ToastList";
 import { CARD_POP_IN_MS, NORMAL_EXIT_MS, BURST_IDLE_MS, BURST_GATE_MS, MAX_PENDING_BURST, UNDO_BACK_MS, UNDO_TRAY_MS, burstExitMs } from "./lib/motion";
 import { flyGhost } from "./lib/ghost";
 import { useCardPinchZoom } from "./lib/useCardPinchZoom";
@@ -39,8 +41,6 @@ import type {
   Stage,
   ExitDirection,
   HistoryEntry,
-  Toast,
-  ToastKind,
   UndoMode,
   SortMode,
 } from "./lib/types";
@@ -87,7 +87,6 @@ const UNDO_HELD_MS = 300;
 // keeps the same tiny tilt/offset across re-renders instead of jittering.
 
 
-let toastId = 0;
 
 // Kartu belakang dimuat di dalam kotak kartu depan (94%), rasio asli dijaga.
 // Foto memanjang (rasio ekstrem) tampil di kartu normal dan isinya digulir.
@@ -118,7 +117,7 @@ function App() {
   const [previewSrc, setPreviewSrc] = useState<string>("");
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
-  const [toasts, setToasts] = useState<Toast[]>([]);
+  const { toasts, pushToast, dismissToast, dismissWaiting, shakeToast, closeToast } = useToasts();
   const [immersive, setImmersive] = useState(false);
   // Pop up pilih folder tujuan: muncul setelah preview selesai dirender.
   // Foto yang sedang dibuka di mode besar (zoom pinch).
@@ -328,74 +327,6 @@ function App() {
   }, [fullViewPhoto]);
 
   // --- Toasts (replace inline red text with a stack that self-clears) ---
-  const dismissToast = useCallback((key: string) => {
-    setToasts((cur) => cur.filter((n) => n.key !== key));
-  }, []);
-  const dismissWaiting = useCallback(() => {
-    setToasts((cur) => {
-      const next = cur.filter((n) => n.kind !== "wait" && n.kind !== "warn");
-      return next.length === cur.length ? cur : next;
-    });
-  }, []);
-  const shakeToast = useCallback((strength: number) => {
-    const el = document.querySelector<HTMLElement>(".toast.toast-warn");
-    if (!el) return;
-    if (strength >= 5) el.classList.add("is-lockout");
-    if (strength > 5) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const px = 4 + strength;
-    el.getAnimations().forEach((x) => x.cancel());
-    el.animate(
-      [
-        { transform: "translateX(0)" },
-        { transform: `translateX(${-px}px)` },
-        { transform: `translateX(${px * 0.8}px)` },
-        { transform: `translateX(${-px * 0.5}px)` },
-        { transform: `translateX(${px * 0.25}px)` },
-        { transform: "translateX(0)" },
-      ],
-      { duration: 360, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
-    );
-  }, []);
-  const toastTimers = useRef<Map<number, number>>(new Map());
-  const pushToast = useCallback(
-    (
-      message: string,
-      kind: ToastKind = "info",
-      key?: string,
-      ttl = 4200,
-      extra?: { title?: string; progress?: number; n?: number },
-    ) => {
-      const arm = (id: number) => {
-        const old = toastTimers.current.get(id);
-        if (old) window.clearTimeout(old);
-        toastTimers.current.set(
-          id,
-          window.setTimeout(() => {
-            toastTimers.current.delete(id);
-            setToasts((x) => x.filter((n) => n.id !== id));
-          }, ttl),
-        );
-      };
-      setToasts((cur) => {
-        const same = cur.find((n) => (key ? n.key === key : n.message === message));
-        if (same) {
-          arm(same.id);
-          return cur.map((n) => (n.id === same.id ? { ...n, message, kind, ttl, ...extra } : n));
-        }
-        const id = ++toastId;
-        arm(id);
-        // Dua slot tetap: proses (wait) di atas, satu notifikasi lain di bawah.
-        const wait = kind === "wait";
-        const keep = cur.filter((n) => n.kind === "error" || (n.kind === "wait") !== wait);
-        return [...keep, { id, message, kind, key, ttl, ...extra }]
-          .sort((a, b) => Number(b.kind === "wait") - Number(a.kind === "wait"))
-          .slice(0, 3);
-      });
-    },
-    [],
-  );
-
   // Ganti urutan di tengah sortir: hanya foto yang belum diputuskan yang disusun ulang.
   const changeSortMode = (m: SortMode) => {
     if (m === sortModeRef.current) return;
@@ -2281,41 +2212,7 @@ function App() {
 
   // ================= UI =================
 
-  const ToastStack = toasts.length > 0 && (
-    <div className="toast-stack" role="status" aria-live="polite">
-      {toasts.map((t) => (
-        <div
-          className={`toast mono toast-${t.kind}${t.kind === "warn" ? " shake-" + (((t.n ?? 0) % 2) + 1) + (((t.n ?? 0) > 8) ? " shake-strong" : ((t.n ?? 0) > 4) ? " shake-mid" : "") : ""}`}
-          key={t.id}
-          style={{ ["--ttl" as string]: `${t.ttl ?? 4200}ms` }}
-          role={t.kind === "error" ? "alert" : undefined}
-        >
-          <span className="toast-ico" aria-hidden="true">
-            {t.kind === "success" ? "✓" : t.kind === "wait" ? "" : t.kind === "warn" ? "!" : t.kind === "error" ? "×" : "i"}
-          </span>
-          <div className="toast-body">
-            {t.title && <div className="toast-title">{t.title}</div>}
-            <div className="toast-msg">{t.message}</div>
-            {t.progress !== undefined && (
-              <div className="toast-bar" aria-hidden="true">
-                <span style={{ width: `${Math.round(t.progress * 100)}%` }} />
-              </div>
-            )}
-          </div>
-          <button
-            type="button"
-            className="toast-close"
-            tabIndex={-1}
-            onMouseDown={(e) => e.preventDefault()}
-            aria-label="Tutup notifikasi"
-            onClick={() => setToasts((x) => x.filter((n) => n.id !== t.id))}
-          >
-            ×
-          </button>
-        </div>
-      ))}
-    </div>
-  );
+  const ToastStack = toasts.length > 0 && <ToastList toasts={toasts} onClose={closeToast} />;
 
   const pinchCur = visibleQueue[0];
   const pinchRatio =
