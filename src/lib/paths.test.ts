@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { relativeDir } from "./paths";
+import { relativeDir, locationLabel } from "./paths";
 
 describe("relativeDir", () => {
   it("kosong untuk file langsung di folder sumber", () => {
@@ -15,5 +15,12 @@ describe("relativeDir", () => {
   it("kosong kalau file di luar folder sumber atau mirip awalan", () => {
     expect(relativeDir("/lain/IMG.jpg", "/f")).toBe("");
     expect(relativeDir("/foto2/x/IMG.jpg", "/foto")).toBe("");
+  });
+});
+
+describe("locationLabel", () => {
+  it("null untuk folder utama, teks untuk subfolder", () => {
+    expect(locationLabel("/f/IMG.jpg", "/f")).toBeNull();
+    expect(locationLabel("/f/hari2/IMG.jpg", "/f")).toBe("hari2");
   });
 });

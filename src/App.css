@@ -6365,3 +6365,11 @@ input, textarea {
   font-size: 12px;
   line-height: 1.5;
 }
+
+/* Lokasi subfolder di panel info: potong kalau panjang */
+.info-panel .info-row > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -2669,7 +2669,7 @@ function App() {
       </Presence>
 
       <Presence show={infoOpen && !!visibleQueue[0]} ms={160}>
-        {visibleQueue[0] ? <InfoPanel photo={visibleQueue[0]} /> : null}
+        {visibleQueue[0] ? <InfoPanel photo={visibleQueue[0]} sourceFolder={sourceFolder} /> : null}
       </Presence>
 
       {viewerOverlays}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { extOf } from "../../lib/utils";
+import { locationLabel } from "../../lib/paths";
 import type { PhotoEntry } from "../../lib/types";
 
 type Info = {
@@ -16,7 +17,8 @@ function fmtSize(b: number) {
   return `${(b / 1024 / 1024).toFixed(1)} MB`;
 }
 
-export default function InfoPanel({ photo }: { photo: PhotoEntry }) {
+export default function InfoPanel({ photo, sourceFolder = "" }: { photo: PhotoEntry; sourceFolder?: string }) {
+  const sub = locationLabel(photo.path, sourceFolder);
   const [info, setInfo] = useState<Info | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -43,6 +45,12 @@ export default function InfoPanel({ photo }: { photo: PhotoEntry }) {
         <span>Jenis</span>
         <span>{extOf(photo.name)}</span>
       </div>
+      {sub && (
+        <div className="info-row">
+          <span>Lokasi</span>
+          <span title={sub}>{sub}</span>
+        </div>
+      )}
       {failed && <div className="info-row">Info tidak tersedia</div>}
       {info && (
         <>

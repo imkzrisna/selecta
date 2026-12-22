@@ -8,3 +8,8 @@ export function relativeDir(filePath: string, sourceFolder: string): string {
   const cut = rel.lastIndexOf("/");
   return cut < 0 ? "" : rel.slice(0, cut);
 }
+
+// Teks baris "Lokasi" di panel info; null kalau file langsung di folder sumber.
+export function locationLabel(filePath: string, sourceFolder: string): string | null {
+  return relativeDir(filePath, sourceFolder) || null;
+}
