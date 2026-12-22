@@ -3,13 +3,14 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { open, ask, message } from "@tauri-apps/plugin-dialog";
 import { formatFailed } from "../lib/exportErrors";
+import { POOL_KEY } from "../lib/poolSession";
+import { anyMatch } from "../lib/folders";
 import { splitName, cleanBase } from "../lib/utils";
 import type { PhotoEntry, ToastKind } from "../lib/types";
 
 type ExportJob = {
   reviewAll: PhotoEntry[];
   renames: Record<string, string>;
-  sourceFolder: string;
   pushToast: (
     message: string,
     kind?: ToastKind,
@@ -28,7 +29,7 @@ export function useExport() {
   const [exportZipName, setExportZipName] = useState("Selecta-export");
   const [exportOutput, setExportOutput] = useState("");
 
-  const pickDestFolder = async (sourceFolder: string) => {
+  const pickDestFolder = async (sources: string[]) => {
     const selected = await open({
       directory: true,
       multiple: false,
@@ -36,7 +37,7 @@ export function useExport() {
       canCreateDirectories: true,
     });
     if (selected && typeof selected === "string") {
-      if (sourceFolder && (await invoke<boolean>("dest_inside_source", { source: sourceFolder, dest: selected }))) {
+      if (await anyMatch(sources, (s) => invoke<boolean>("dest_inside_source", { source: s, dest: selected }))) {
         await message("Folder tujuan tidak boleh berada di dalam folder sumber. Pilih folder lain.", {
           title: "Folder tidak valid",
           kind: "warning",
@@ -48,7 +49,7 @@ export function useExport() {
   };
 
   const runExport = async ({
-    reviewAll, renames, sourceFolder, pushToast, dismissToast, setIsProcessing, onDone,
+    reviewAll, renames, pushToast, dismissToast, setIsProcessing, onDone,
   }: ExportJob) => {
     const n = reviewAll.length;
     const msg =
@@ -104,7 +105,7 @@ export function useExport() {
       }
       if (res.ok > 0) {
         setExportOutput(res.output);
-        invoke("clear_session", { key: sourceFolder }).catch(() => {});
+        invoke("clear_session", { key: POOL_KEY }).catch(() => {});
         onDone();
       }
     } catch (e) {

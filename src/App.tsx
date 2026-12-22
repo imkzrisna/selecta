@@ -10,7 +10,9 @@ import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import { open, ask } from "@tauri-apps/plugin-dialog";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import "./App.css";
-import { addFolders, removeFolder, mergePhotos, freshPhotos } from "./lib/folders";
+import { addFolders, removeFolder, mergePhotos, freshPhotos, folderLabel } from "./lib/folders";
+import { POOL_KEY } from "./lib/poolSession";
+import { owningFolder } from "./lib/paths";
 import { restoreSession } from "./lib/session";
 import { useExport } from "./hooks/useExport";
 import { useToasts } from "./hooks/useToasts";
@@ -499,14 +501,15 @@ function App() {
   // --- Mulai proses: load semua foto dari folder sumber ---
   // Simpan sesi otomatis (jeda 600ms); hapus kalau tidak ada keputusan.
   useEffect(() => {
-    if (!sourceFolder || !["sorting", "review", "export"].includes(stage))
+    if (sourceFolders.length === 0 || !["sorting", "review", "export"].includes(stage))
       return;
     const timer = window.setTimeout(() => {
       if (selectedPhotos.length === 0 && history.current.length === 0) {
-        invoke("clear_session", { key: sourceFolder }).catch(() => {});
+        invoke("clear_session", { key: POOL_KEY }).catch(() => {});
         return;
       }
       const data = JSON.stringify({
+        folders: sourceFolders,
         queue: queue.map((p) => p.path),
         selected: selectedPhotos.map((p) => p.path),
         renames,
@@ -515,12 +518,12 @@ function App() {
           path: h.photo.path,
         })),
       });
-      invoke("save_session", { key: sourceFolder, data }).catch((e) =>
+      invoke("save_session", { key: POOL_KEY, data }).catch((e) =>
         console.warn("Gagal menyimpan sesi:", e),
       );
     }, 600);
     return () => window.clearTimeout(timer);
-  }, [stage, sourceFolder, queue, selectedPhotos, renames]);
+  }, [stage, sourceFolders, queue, selectedPhotos, renames]);
 
   // Tambah folder di tengah sortir: foto baru masuk di depan, pilihan lama tetap.
   const addFolderWhileSorting = async () => {
@@ -585,56 +588,65 @@ function App() {
 
   const startSorting = async () => {
     try {
-      const listed = mergePhotos(
-        await Promise.all(
-          sourceFolders.map((f) =>
-            invoke<PhotoEntry[]>("list_photos", { folder: f, recursive: includeSub }),
-          ),
-        ),
-      );
-      // Urutkan dari file paling baru (tanggal diubah) ke paling lama.
-      let photos = listed;
+      // Sesi gabungan: folder yang tersimpan ikut dibawa kalau sesi dilanjutkan.
+      let saved: Record<string, unknown> | null = null;
       try {
-        const meta = (
+        const raw = await invoke<string | null>("load_session", { key: POOL_KEY });
+        if (raw) saved = JSON.parse(raw);
+      } catch (e) {
+        console.warn("Gagal membaca sesi:", e);
+      }
+      const sf = saved?.folders;
+      const savedFolders = Array.isArray(sf) ? sf.filter((x): x is string => typeof x === "string") : [];
+      const scanFolders = addFolders(sourceFolders, savedFolders);
+
+      const scan = async (): Promise<PhotoEntry[]> => {
+        const listed = mergePhotos(
           await Promise.all(
-            sourceFolders.map((f) =>
-              invoke<{ path: string; modified: number; size: number }[]>("scan_media", {
-                folder: f,
-                recursive: includeSub,
+            scanFolders.map((f) =>
+              invoke<PhotoEntry[]>("list_photos", { folder: f, recursive: includeSub }).catch((e) => {
+                if (sourceFolders.includes(f)) throw e;
+                return [] as PhotoEntry[]; // folder tersimpan yang sudah tidak ada
               }),
             ),
-          )
-        ).flat();
-        fileSizes.current = new Map(meta.map((m) => [m.path, m.size]));
-        const mod = new Map(meta.map((m) => [m.path, m.modified]));
-        fileMods.current = mod;
-        photos = sortPhotos(listed, sortModeRef.current, fileSizes.current, mod);
-      } catch (e) {
-        console.warn("Gagal mengurutkan berdasarkan tanggal:", e);
-      }
-      if (photos.length === 0) {
-        pushToast("Folder tidak berisi foto atau video.");
-        return;
-      }
-      origIdx.current = new Map(photos.map((p, i) => [p.path, i + 1]));
-      holdRef.current = null;
-      history.current = [];
-      setCanUndo(false);
-      setMediaFilter(photos.some((p) => p.kind === "image") ? "image" : "video");
+          ),
+        );
+        try {
+          const meta = (
+            await Promise.all(
+              scanFolders.map((f) =>
+                invoke<{ path: string; modified: number; size: number }[]>("scan_media", {
+                  folder: f,
+                  recursive: includeSub,
+                }).catch(() => []),
+              ),
+            )
+          ).flat();
+          fileSizes.current = new Map(meta.map((m) => [m.path, m.size]));
+          const mod = new Map(meta.map((m) => [m.path, m.modified]));
+          fileMods.current = mod;
+          return sortPhotos(listed, sortModeRef.current, fileSizes.current, mod);
+        } catch (e) {
+          console.warn("Gagal mengurutkan berdasarkan tanggal:", e);
+          return listed;
+        }
+      };
+
+      let photos = await scan();
       let startQueue = photos;
       let startSelected: PhotoEntry[] = [];
       let startRenames: Record<string, string> = {};
-      try {
-        const raw = await invoke<string | null>("load_session", {
-          key: sourceFolder,
-        });
-        if (raw) {
-          const rs = restoreSession(JSON.parse(raw), photos);
+      let useSaved = false;
+      holdRef.current = null;
+      history.current = [];
+      setCanUndo(false);
+      if (saved) {
+        try {
+          const rs = restoreSession(saved, photos);
           const { selected: sel, history: hist } = rs;
-          const remaining = rs.queue.length;
           if (sel.length > 0 || hist.length > 0) {
             const yes = await ask(
-              `Ada sesi sebelumnya untuk folder ini: ${sel.length} terpilih, ${remaining} tersisa.${rs.stale > 0 ? ` ${rs.stale} entri dilewati karena filenya sudah tidak ada.` : ""} Lanjutkan?`,
+              `Ada sesi sebelumnya (${scanFolders.length} folder): ${sel.length} terpilih, ${rs.queue.length} tersisa.${rs.stale > 0 ? ` ${rs.stale} entri dilewati karena filenya sudah tidak ada.` : ""} Lanjutkan?`,
               {
                 title: "Lanjutkan sesi",
                 kind: "info",
@@ -643,19 +655,34 @@ function App() {
               },
             );
             if (yes) {
+              useSaved = true;
               startQueue = rs.queue;
               startSelected = sel;
               startRenames = rs.renames;
               history.current = hist;
               setCanUndo(hist.length > 0);
             } else {
-              await invoke("clear_session", { key: sourceFolder });
+              await invoke("clear_session", { key: POOL_KEY });
             }
           }
+        } catch (e) {
+          console.warn("Gagal memulihkan sesi:", e);
         }
-      } catch (e) {
-        console.warn("Gagal memulihkan sesi:", e);
       }
+      if (!useSaved) {
+        // Tanpa sesi: hanya foto dari folder yang dipilih sekarang.
+        photos = photos.filter((p) => owningFolder(p.path, sourceFolders) !== null);
+        startQueue = photos;
+      }
+      if (photos.length === 0) {
+        pushToast("Folder tidak berisi foto atau video.");
+        return;
+      }
+      origIdx.current = new Map(photos.map((p, i) => [p.path, i + 1]));
+      setMediaFilter(photos.some((p) => p.kind === "image") ? "image" : "video");
+      const active = useSaved ? scanFolders : sourceFolders;
+      setSourceFolders(active);
+      setSourceFolder(active[0] ?? "");
       setQueue(startQueue);
       setSelectedPhotos(startSelected);
       setRenames(startRenames);
@@ -1821,7 +1848,6 @@ function App() {
     await runExport({
       reviewAll,
       renames,
-      sourceFolder,
       pushToast,
       dismissToast,
       setIsProcessing,
@@ -2182,8 +2208,7 @@ function App() {
   }, [stage, isProcessing]);
 
   const resetApp = () => {
-    if (sourceFolder)
-      invoke("clear_session", { key: sourceFolder }).catch(() => {});
+    invoke("clear_session", { key: POOL_KEY }).catch(() => {});
     setStage("setup");
     setSourceFolder("");
     setSourceFolders([]);
@@ -2473,7 +2498,7 @@ function App() {
         setExportMode={setExportMode}
         exportZipName={exportZipName}
         setExportZipName={setExportZipName}
-        onPickDest={() => pickDestFolder(sourceFolder)}
+        onPickDest={() => pickDestFolder(sourceFolders)}
         onBack={() => setStage("review")}
         onExport={exportFiles}
       />
@@ -2685,10 +2710,10 @@ function App() {
             <div className="side-card-title">Sumber</div>
             <div className="side-dest">
               <span className="side-dest-name">
-                {sourceFolder.split(/[\\/]/).filter(Boolean).pop() ?? sourceFolder}
+                {sourceFolders.length > 1 ? folderLabel(sourceFolders[0]) + " +" + (sourceFolders.length - 1) : folderLabel(sourceFolder)}
               </span>
-              <span className="side-dest-path mono" title={sourceFolder}>
-                {sourceFolder}
+              <span className="side-dest-path mono" title={sourceFolders.join(", ")}>
+                {sourceFolders.length > 1 ? sourceFolders.length + " folder" : sourceFolder}
               </span>
             </div>
           </div>
@@ -2739,7 +2764,7 @@ function App() {
       </Presence>
 
       <Presence show={infoOpen && !!visibleQueue[0]} ms={160}>
-        {visibleQueue[0] ? <InfoPanel photo={visibleQueue[0]} sourceFolder={sourceFolder} /> : null}
+        {visibleQueue[0] ? <InfoPanel photo={visibleQueue[0]} folders={sourceFolders} /> : null}
       </Presence>
 
       {viewerOverlays}

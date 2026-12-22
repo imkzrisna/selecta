@@ -34,3 +34,9 @@ export function freshPhotos(
   const taken = new Set([...queue, ...selected].map((p) => p.path));
   return incoming.filter((p) => !taken.has(p.path));
 }
+
+// true kalau salah satu item lolos uji (uji dijalankan paralel).
+export async function anyMatch<T>(items: T[], test: (x: T) => Promise<boolean>): Promise<boolean> {
+  const r = await Promise.all(items.map(test));
+  return r.some(Boolean);
+}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { extOf } from "../../lib/utils";
-import { locationLabel } from "../../lib/paths";
+import { sourceLabel } from "../../lib/paths";
 import type { PhotoEntry } from "../../lib/types";
 
 type Info = {
@@ -17,8 +17,8 @@ function fmtSize(b: number) {
   return `${(b / 1024 / 1024).toFixed(1)} MB`;
 }
 
-export default function InfoPanel({ photo, sourceFolder = "" }: { photo: PhotoEntry; sourceFolder?: string }) {
-  const sub = locationLabel(photo.path, sourceFolder);
+export default function InfoPanel({ photo, folders = [] }: { photo: PhotoEntry; folders?: string[] }) {
+  const sub = sourceLabel(photo.path, folders);
   const [info, setInfo] = useState<Info | null>(null);
   const [failed, setFailed] = useState(false);
 
