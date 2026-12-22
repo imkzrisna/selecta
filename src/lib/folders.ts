@@ -40,3 +40,16 @@ export async function anyMatch<T>(items: T[], test: (x: T) => Promise<boolean>):
   const r = await Promise.all(items.map(test));
   return r.some(Boolean);
 }
+
+// Folder mana yang dipindai dengan subfolder. Pilihan sekarang menang untuk folder yang
+// dipilih sekarang; folder dari sesi tersimpan memakai status yang tersimpan.
+export function resolveSubs(
+  current: string[],
+  includeSub: boolean,
+  savedFolders: string[],
+  savedSubs: string[],
+): string[] {
+  const now = includeSub ? current : [];
+  const old = savedSubs.filter((f) => savedFolders.includes(f) && !current.includes(f));
+  return addFolders(now, old);
+}

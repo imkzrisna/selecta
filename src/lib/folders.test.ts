@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addFolders, folderLabel, freshPhotos, mergePhotos, removeFolder } from "./folders";
+import { addFolders, folderLabel, freshPhotos, mergePhotos, removeFolder, resolveSubs } from "./folders";
 import type { PhotoEntry } from "./types";
 
 const ph = (path: string): PhotoEntry => ({ path, name: path.split("/").pop()!, kind: "image" });
@@ -35,5 +35,23 @@ describe("freshPhotos", () => {
   it("membuang foto yang sudah di antrean atau terpilih", () => {
     const a = ph("/A/1.jpg"), b = ph("/A/2.jpg"), c = ph("/B/1.jpg");
     expect(freshPhotos([a, b, c], [a], [b])).toEqual([c]);
+  });
+});
+
+describe("resolveSubs", () => {
+  it("dicentang: semua folder yang dipilih sekarang memakai subfolder", () => {
+    expect(resolveSubs(["/A", "/B"], true, [], [])).toEqual(["/A", "/B"]);
+  });
+  it("tidak dicentang: tidak ada yang memakai subfolder", () => {
+    expect(resolveSubs(["/A"], false, [], [])).toEqual([]);
+  });
+  it("folder tersimpan membawa statusnya sendiri", () => {
+    expect(resolveSubs(["/A"], false, ["/A", "/B", "/C"], ["/B"])).toEqual(["/B"]);
+  });
+  it("pilihan sekarang menang atas status tersimpan untuk folder yang sama", () => {
+    expect(resolveSubs(["/A"], false, ["/A"], ["/A"])).toEqual([]);
+  });
+  it("status tersimpan untuk folder yang tidak ada di daftar tersimpan dibuang", () => {
+    expect(resolveSubs([], false, ["/B"], ["/X"])).toEqual([]);
   });
 });

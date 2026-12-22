@@ -10,7 +10,7 @@ import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import { open, ask } from "@tauri-apps/plugin-dialog";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import "./App.css";
-import { addFolders, removeFolder, mergePhotos, freshPhotos, folderLabel } from "./lib/folders";
+import { addFolders, removeFolder, mergePhotos, freshPhotos, folderLabel, resolveSubs } from "./lib/folders";
 import { POOL_KEY } from "./lib/poolSession";
 import { owningFolder } from "./lib/paths";
 import { restoreSession } from "./lib/session";
@@ -104,6 +104,7 @@ function App() {
   const [sourceFolder, setSourceFolder] = useState<string>("");
   const [includeSub, setIncludeSub] = useState(false);
   const [sourceFolders, setSourceFolders] = useState<string[]>([]);
+  const [subFolders, setSubFolders] = useState<string[]>([]);
   const {
     destFolder, setDestFolder, exportMode, setExportMode, exportZipName, setExportZipName,
     exportOutput, setExportOutput, pickDestFolder, runExport,
@@ -510,6 +511,7 @@ function App() {
       }
       const data = JSON.stringify({
         folders: sourceFolders,
+        subs: subFolders,
         queue: queue.map((p) => p.path),
         selected: selectedPhotos.map((p) => p.path),
         renames,
@@ -523,7 +525,7 @@ function App() {
       );
     }, 600);
     return () => window.clearTimeout(timer);
-  }, [stage, sourceFolders, queue, selectedPhotos, renames]);
+  }, [stage, sourceFolders, subFolders, queue, selectedPhotos, renames]);
 
   // Tambah folder di tengah sortir: foto baru masuk di depan, pilihan lama tetap.
   const addFolderWhileSorting = async () => {
@@ -532,11 +534,12 @@ function App() {
     const picked = Array.isArray(chosen) ? chosen : chosen ? [chosen] : [];
     const folders = picked.filter((f) => !sourceFolders.includes(f));
     if (folders.length === 0) return;
+    const subs = includeSub ? folders : [];
     try {
       const listed = mergePhotos(
         await Promise.all(
           folders.map((f) =>
-            invoke<PhotoEntry[]>("list_photos", { folder: f, recursive: includeSub }),
+            invoke<PhotoEntry[]>("list_photos", { folder: f, recursive: subs.includes(f) }),
           ),
         ),
       );
@@ -551,7 +554,7 @@ function App() {
             folders.map((f) =>
               invoke<{ path: string; modified: number; size: number }[]>("scan_media", {
                 folder: f,
-                recursive: includeSub,
+                recursive: subs.includes(f),
               }),
             ),
           )
@@ -577,6 +580,7 @@ function App() {
       fresh.slice(0, READY_COUNT).forEach((p) => batchOk.current.add(p.path));
       fresh.forEach((p, i) => origIdx.current.set(p.path, totalLoaded + i + 1));
       setSourceFolders(addFolders(sourceFolders, folders));
+      setSubFolders((prev) => addFolders(prev, subs));
       setTotalLoaded((n) => n + fresh.length);
       setQueue((prev) => [...fresh, ...prev]);
       pushToast(`${fresh.length} file dari ${folders.length} folder ditambahkan.`, "success", "add-folder", 2500);
@@ -599,12 +603,15 @@ function App() {
       const sf = saved?.folders;
       const savedFolders = Array.isArray(sf) ? sf.filter((x): x is string => typeof x === "string") : [];
       const scanFolders = addFolders(sourceFolders, savedFolders);
+      const ss = saved?.subs;
+      const savedSubs = Array.isArray(ss) ? ss.filter((x): x is string => typeof x === "string") : [];
+      const scanSubs = resolveSubs(sourceFolders, includeSub, savedFolders, savedSubs);
 
       const scan = async (): Promise<PhotoEntry[]> => {
         const listed = mergePhotos(
           await Promise.all(
             scanFolders.map((f) =>
-              invoke<PhotoEntry[]>("list_photos", { folder: f, recursive: includeSub }).catch((e) => {
+              invoke<PhotoEntry[]>("list_photos", { folder: f, recursive: scanSubs.includes(f) }).catch((e) => {
                 if (sourceFolders.includes(f)) throw e;
                 return [] as PhotoEntry[]; // folder tersimpan yang sudah tidak ada
               }),
@@ -617,7 +624,7 @@ function App() {
               scanFolders.map((f) =>
                 invoke<{ path: string; modified: number; size: number }[]>("scan_media", {
                   folder: f,
-                  recursive: includeSub,
+                  recursive: scanSubs.includes(f),
                 }).catch(() => []),
               ),
             )
@@ -682,6 +689,7 @@ function App() {
       setMediaFilter(photos.some((p) => p.kind === "image") ? "image" : "video");
       const active = useSaved ? scanFolders : sourceFolders;
       setSourceFolders(active);
+      setSubFolders(scanSubs.filter((f) => active.includes(f)));
       setSourceFolder(active[0] ?? "");
       setQueue(startQueue);
       setSelectedPhotos(startSelected);
@@ -2212,6 +2220,7 @@ function App() {
     setStage("setup");
     setSourceFolder("");
     setSourceFolders([]);
+    setSubFolders([]);
     setDestFolder("");
     savedTotal.current = 0;
     setExportOutput("");
