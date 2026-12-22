@@ -6373,3 +6373,18 @@ input, textarea {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Pop-up Tambah folder */
+.add-folder-modal { width: min(92vw, 460px); }
+.add-folder-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+.add-folder-text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.add-folder-name { font-size: 13px; font-weight: 600; }
+.add-folder-text .path-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.add-folder-pick { margin: 12px 0 4px; }
+.add-folder-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
