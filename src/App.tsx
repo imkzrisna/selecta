@@ -10,6 +10,7 @@ import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import { open, ask } from "@tauri-apps/plugin-dialog";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import "./App.css";
+import { restoreSession } from "./lib/session";
 import { useExport } from "./hooks/useExport";
 import { useToasts } from "./hooks/useToasts";
 import ToastList from "./components/ui/ToastList";
@@ -553,26 +554,12 @@ function App() {
           key: sourceFolder,
         });
         if (raw) {
-          const s = JSON.parse(raw);
-          const map = new Map(photos.map((p) => [p.path, p]));
-          const pick = (arr: string[]) =>
-            (arr ?? []).map((x) => map.get(x)).filter(Boolean) as PhotoEntry[];
-          const sel = pick(s.selected);
-          const selSet = new Set(sel.map((p) => p.path));
-          const q = pick(s.queue).filter((p) => !selSet.has(p.path));
-          const qSet = new Set(q.map((p) => p.path));
-          const rest = photos.filter(
-            (p) => !selSet.has(p.path) && !qSet.has(p.path),
-          );
-          const hist: HistoryEntry[] = (s.history ?? [])
-            .map((h: { type: "reject" | "select"; path: string }) => {
-              const photo = map.get(h.path);
-              return photo ? { type: h.type, photo } : null;
-            })
-            .filter(Boolean) as HistoryEntry[];
+          const rs = restoreSession(JSON.parse(raw), photos);
+          const { selected: sel, history: hist } = rs;
+          const remaining = rs.queue.length;
           if (sel.length > 0 || hist.length > 0) {
             const yes = await ask(
-              `Ada sesi sebelumnya untuk folder ini: ${sel.length} terpilih, ${q.length + rest.length} tersisa. Lanjutkan?`,
+              `Ada sesi sebelumnya untuk folder ini: ${sel.length} terpilih, ${remaining} tersisa.${rs.stale > 0 ? ` ${rs.stale} entri dilewati karena filenya sudah tidak ada.` : ""} Lanjutkan?`,
               {
                 title: "Lanjutkan sesi",
                 kind: "info",
@@ -581,9 +568,9 @@ function App() {
               },
             );
             if (yes) {
-              startQueue = [...q, ...rest];
+              startQueue = rs.queue;
               startSelected = sel;
-              startRenames = s.renames ?? {};
+              startRenames = rs.renames;
               history.current = hist;
               setCanUndo(hist.length > 0);
             } else {
