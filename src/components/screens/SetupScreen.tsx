@@ -3,10 +3,13 @@ import type { ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { ask, message } from "@tauri-apps/plugin-dialog";
 import { FolderGlyph } from "../ui/Glyphs";
+import { folderLabel } from "../../lib/folders";
 
 type Props = {
   toasts: ReactNode;
   sourceFolder: string;
+  folders: string[];
+  onRemoveFolder: (f: string) => void;
   onPickSource: () => void;
   includeSub: boolean;
   onIncludeSub: (v: boolean) => void;
@@ -23,7 +26,7 @@ const fmtSize = (b: number) =>
     : Math.round(b / 1048576) + " MB";
 
 export default function SetupScreen(p: Props) {
-  const ready = !!p.sourceFolder;
+  const ready = p.folders.length > 0;
   const [canRestore, setCanRestore] = useState(false);
   const [restoring, setRestoring] = useState(false);
 
@@ -63,25 +66,33 @@ export default function SetupScreen(p: Props) {
       </div>
 
       <div className="setup-card">
-        <button
-          type="button"
-          className={`setup-row${p.sourceFolder ? " is-filled" : ""}`}
-          onClick={p.onPickSource}
-        >
+        {p.folders.map((f) => (
+          <div className="setup-row is-filled folder-item" key={f}>
+            <span className="setup-row-label">
+              <span className="setup-icon" aria-hidden="true">
+                <FolderGlyph />
+              </span>
+              <span className="setup-text">
+                <span className="setup-title">{folderLabel(f)}</span>
+                <span className="path-label" title={f}>{f}</span>
+              </span>
+            </span>
+            <button type="button" className="ghost-btn" aria-label={`Hapus ${folderLabel(f)}`} onClick={() => p.onRemoveFolder(f)}>
+              ×
+            </button>
+          </div>
+        ))}
+        <button type="button" className="setup-row" onClick={p.onPickSource}>
           <span className="setup-row-label">
             <span className="setup-icon" aria-hidden="true">
               <FolderGlyph />
             </span>
             <span className="setup-text">
-              <span className="setup-title">Folder sumber</span>
-              <span className="path-label">
-                {p.sourceFolder || "klik untuk memilih…"}
-              </span>
+              <span className="setup-title">{p.folders.length ? "Tambah folder" : "Pilih folder"}</span>
+              <span className="path-label">klik untuk memilih…</span>
             </span>
           </span>
-          <span className="setup-chevron" aria-hidden="true">
-            {p.sourceFolder ? "✓" : "›"}
-          </span>
+          <span className="setup-chevron" aria-hidden="true">+</span>
         </button>
       </div>
 
@@ -91,7 +102,7 @@ export default function SetupScreen(p: Props) {
       </label>
 
       <button className="primary" disabled={!ready || restoring} onClick={p.onStart}>
-        {ready ? "Mulai Sortir" : "Pilih folder sumber dulu"}
+        {ready ? `Mulai Sortir (${p.folders.length} folder)` : "Pilih folder dulu"}
       </button>
 
       {canRestore && (

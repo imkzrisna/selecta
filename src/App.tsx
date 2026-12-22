@@ -10,6 +10,7 @@ import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import { open, ask } from "@tauri-apps/plugin-dialog";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import "./App.css";
+import { addFolders, removeFolder, mergePhotos } from "./lib/folders";
 import { restoreSession } from "./lib/session";
 import { useExport } from "./hooks/useExport";
 import { useToasts } from "./hooks/useToasts";
@@ -100,6 +101,7 @@ function App() {
   const [stage, setStage] = useState<Stage>("setup");
   const [sourceFolder, setSourceFolder] = useState<string>("");
   const [includeSub, setIncludeSub] = useState(false);
+  const [sourceFolders, setSourceFolders] = useState<string[]>([]);
   const {
     destFolder, setDestFolder, exportMode, setExportMode, exportZipName, setExportZipName,
     exportOutput, setExportOutput, pickDestFolder, runExport,
@@ -363,11 +365,14 @@ function App() {
   const pickSourceFolder = async () => {
     const selected = await open({
       directory: true,
-      multiple: false,
+      multiple: true,
       title: "Pilih folder berisi foto",
     });
-    if (selected && typeof selected === "string") {
-      setSourceFolder(selected);
+    const picked = Array.isArray(selected) ? selected : selected ? [selected] : [];
+    if (picked.length > 0) {
+      const next = addFolders(sourceFolders, picked);
+      setSourceFolders(next);
+      setSourceFolder(next[0] ?? "");
     }
   };
 
@@ -519,17 +524,26 @@ function App() {
 
   const startSorting = async () => {
     try {
-      const listed = await invoke<PhotoEntry[]>("list_photos", {
-        folder: sourceFolder,
-        recursive: includeSub,
-      });
+      const listed = mergePhotos(
+        await Promise.all(
+          sourceFolders.map((f) =>
+            invoke<PhotoEntry[]>("list_photos", { folder: f, recursive: includeSub }),
+          ),
+        ),
+      );
       // Urutkan dari file paling baru (tanggal diubah) ke paling lama.
       let photos = listed;
       try {
-        const meta = await invoke<{ path: string; modified: number; size: number }[]>(
-          "scan_media",
-          { folder: sourceFolder, recursive: includeSub },
-        );
+        const meta = (
+          await Promise.all(
+            sourceFolders.map((f) =>
+              invoke<{ path: string; modified: number; size: number }[]>("scan_media", {
+                folder: f,
+                recursive: includeSub,
+              }),
+            ),
+          )
+        ).flat();
         fileSizes.current = new Map(meta.map((m) => [m.path, m.size]));
         const mod = new Map(meta.map((m) => [m.path, m.modified]));
         fileMods.current = mod;
@@ -2111,6 +2125,7 @@ function App() {
       invoke("clear_session", { key: sourceFolder }).catch(() => {});
     setStage("setup");
     setSourceFolder("");
+    setSourceFolders([]);
     setDestFolder("");
     savedTotal.current = 0;
     setExportOutput("");
@@ -2316,6 +2331,12 @@ function App() {
       <SetupScreen
         toasts={ToastStack}
         sourceFolder={sourceFolder}
+        folders={sourceFolders}
+        onRemoveFolder={(f) => {
+          const next = removeFolder(sourceFolders, f);
+          setSourceFolders(next);
+          setSourceFolder(next[0] ?? "");
+        }}
         onPickSource={pickSourceFolder}
         includeSub={includeSub}
         onIncludeSub={setIncludeSub}
