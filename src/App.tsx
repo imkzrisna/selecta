@@ -2404,7 +2404,7 @@ function App() {
         setExportMode={setExportMode}
         exportZipName={exportZipName}
         setExportZipName={setExportZipName}
-        onPickDest={pickDestFolder}
+        onPickDest={() => pickDestFolder(sourceFolder)}
         onBack={() => setStage("review")}
         onExport={exportFiles}
       />

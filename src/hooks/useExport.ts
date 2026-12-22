@@ -28,7 +28,7 @@ export function useExport() {
   const [exportZipName, setExportZipName] = useState("Selecta-export");
   const [exportOutput, setExportOutput] = useState("");
 
-  const pickDestFolder = async () => {
+  const pickDestFolder = async (sourceFolder: string) => {
     const selected = await open({
       directory: true,
       multiple: false,
@@ -36,6 +36,13 @@ export function useExport() {
       canCreateDirectories: true,
     });
     if (selected && typeof selected === "string") {
+      if (sourceFolder && (await invoke<boolean>("dest_inside_source", { source: sourceFolder, dest: selected }))) {
+        await message("Folder tujuan tidak boleh berada di dalam folder sumber. Pilih folder lain.", {
+          title: "Folder tidak valid",
+          kind: "warning",
+        });
+        return;
+      }
       setDestFolder(selected);
     }
   };

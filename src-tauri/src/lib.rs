@@ -464,6 +464,19 @@ fn get_video_thumbnail(path: String, app: AppHandle) -> Result<String, String> {
     Ok(to_data_url(bytes))
 }
 
+// true kalau `child` sama dengan atau berada di dalam `parent` (path dinormalkan).
+fn is_inside(child: &Path, parent: &Path) -> bool {
+    match (fs::canonicalize(child), fs::canonicalize(parent)) {
+        (Ok(c), Ok(p)) => c.starts_with(p),
+        _ => false,
+    }
+}
+
+#[tauri::command]
+fn dest_inside_source(source: String, dest: String) -> bool {
+    is_inside(Path::new(&dest), Path::new(&source))
+}
+
 // 3. Pindahkan (move) foto/PDF/video yang dipilih ke folder tujuan
 #[tauri::command]
 fn move_photo(
@@ -711,6 +724,14 @@ fn export_files(
     mode: String,
     zip_name: Option<String>,
 ) -> Result<ExportResult, String> {
+    // Tujuan tidak boleh di dalam folder asal file (hasil export akan terbaca lagi).
+    for it in &items {
+        if let Some(dir) = Path::new(&it.path).parent() {
+            if is_inside(Path::new(&dest_folder), dir) {
+                return Err("Folder tujuan berada di dalam folder sumber. Pilih folder lain.".into());
+            }
+        }
+    }
     let mut target = PathBuf::from(&dest_folder);
     if let Some(f) = new_folder.as_deref() {
         if !f.trim().is_empty() {
@@ -1178,6 +1199,7 @@ pub fn run() {
             move_photo,
             scan_media,
             export_files,
+            dest_inside_source,
             has_export_log,
             undo_last_export,
             save_session,
@@ -1292,6 +1314,21 @@ mod tests {
         let count = |r| media_files(&t.0, r).unwrap().iter().filter(|p| p.is_file()).count();
         assert_eq!(count(false), 1);
         assert_eq!(count(true), 2);
+    }
+
+    #[test]
+    fn is_inside_detects_nesting_and_tricks() {
+        let t = Tmp::new("inside");
+        let sub = t.0.join("a").join("b");
+        fs::create_dir_all(&sub).unwrap();
+        let other = t.0.join("lain");
+        fs::create_dir_all(&other).unwrap();
+        assert!(is_inside(&sub, &t.0.join("a")));
+        assert!(is_inside(&t.0.join("a"), &t.0.join("a")));
+        assert!(is_inside(&sub.join("..").join("b"), &t.0.join("a")));
+        assert!(!is_inside(&other, &t.0.join("a")));
+        assert!(!is_inside(&t.0.join("a"), &sub));
+        assert!(!is_inside(&t.0.join("tidak-ada"), &t.0.join("a")));
     }
 
     #[test]
