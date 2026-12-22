@@ -12,6 +12,7 @@ import {
   burstExitMs,
 } from "../../lib/motion";
 import { flyGhost } from "../../lib/ghost";
+import { countDuplicateNames } from "../../lib/exportNames";
 import type { PhotoEntry } from "../../lib/types";
 
 type Props = {
@@ -46,6 +47,7 @@ export default function ExportScreen({
 }: Props) {
   const canGo = !!destFolder && count > 0 && !isProcessing;
   const n = photos.length;
+  const dupCount = countDuplicateNames(photos, renames);
 
   const [idx0, setIdx] = useState(0);
   const idx = Math.min(idx0, Math.max(0, n - 1));
@@ -477,6 +479,12 @@ export default function ExportScreen({
               />
             )}
           </div>
+
+          {dupCount > 0 && (
+            <p className="xp-dup" role="status">
+              {dupCount} file bernama sama. Namanya akan diberi akhiran _1, _2, dst. Ganti nama di sebelah kiri kalau ingin mengubahnya.
+            </p>
+          )}
 
           <div className="xp-actions">
             <button type="button" className="primary xp-go" onClick={onExport} disabled={!canGo}>

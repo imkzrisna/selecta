@@ -6354,3 +6354,14 @@ input, textarea {
   cursor: pointer;
 }
 .sub-toggle input { accent-color: var(--accent); }
+
+/* Peringatan nama ganda di layar export */
+.xp-dup {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--busy-soft);
+  color: var(--busy-text);
+  font-size: 12px;
+  line-height: 1.5;
+}
