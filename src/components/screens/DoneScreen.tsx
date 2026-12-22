@@ -47,7 +47,7 @@ export default function DoneScreen(p: Props) {
           ? `${r.restored} dikembalikan, ${r.failed.length} gagal.`
           : `${r.restored} file dikembalikan.`,
       );
-      if (r.failed.length === 0) p.setStage("setup");
+      if (r.failed.length === 0) p.onReset();
     } catch (e) {
       p.pushToast(String(e));
     } finally {

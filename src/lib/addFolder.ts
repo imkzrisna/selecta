@@ -16,3 +16,6 @@ export const dropFrom = (draft: AddFolderDraft, folder: string): AddFolderDraft 
 });
 
 export const canConfirm = (draft: AddFolderDraft) => draft.folders.length > 0;
+
+// "first": belum ada folder aktif, jalankan alur persiapan. "add": tambah ke sortir yang berjalan.
+export const addMode = (activeCount: number): "first" | "add" => (activeCount === 0 ? "first" : "add");

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canConfirm, dropFrom, emptyDraft, pickInto } from "./addFolder";
+import { addMode, canConfirm, dropFrom, emptyDraft, pickInto } from "./addFolder";
 
 describe("addFolder draft", () => {
   it("kosong tidak bisa dikonfirmasi", () => {
@@ -21,5 +21,13 @@ describe("addFolder draft", () => {
   it("opsi subfolder tidak berubah saat memilih atau menghapus", () => {
     const d = pickInto({ folders: [], includeSub: true }, ["/A"], []);
     expect(dropFrom(d, "/A").includeSub).toBe(true);
+  });
+});
+
+describe("addMode", () => {
+  it("tanpa folder aktif = first, selain itu = add", () => {
+    expect(addMode(0)).toBe("first");
+    expect(addMode(1)).toBe("add");
+    expect(addMode(3)).toBe("add");
   });
 });

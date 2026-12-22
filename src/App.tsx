@@ -10,6 +10,8 @@ import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import { open, ask } from "@tauri-apps/plugin-dialog";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import "./App.css";
+import AddFolderDialog from "./components/ui/AddFolderDialog";
+import { addMode } from "./lib/addFolder";
 import { addFolders, removeFolder, mergePhotos, freshPhotos, folderLabel, resolveSubs } from "./lib/folders";
 import { POOL_KEY } from "./lib/poolSession";
 import { owningFolder } from "./lib/paths";
@@ -100,11 +102,12 @@ const UNDO_HELD_MS = 300;
 // selesai duluan), spinner tidak akan sempat terlihat sama sekali.
 
 function App() {
-  const [stage, setStage] = useState<Stage>("setup");
+  const [stage, setStage] = useState<Stage>("sorting");
   const [sourceFolder, setSourceFolder] = useState<string>("");
   const [includeSub, setIncludeSub] = useState(false);
   const [sourceFolders, setSourceFolders] = useState<string[]>([]);
   const [subFolders, setSubFolders] = useState<string[]>([]);
+  const [addOpen, setAddOpen] = useState(false);
   const {
     destFolder, setDestFolder, exportMode, setExportMode, exportZipName, setExportZipName,
     exportOutput, setExportOutput, pickDestFolder, runExport,
@@ -528,13 +531,11 @@ function App() {
   }, [stage, sourceFolders, subFolders, queue, selectedPhotos, renames]);
 
   // Tambah folder di tengah sortir: foto baru masuk di depan, pilihan lama tetap.
-  const addFolderWhileSorting = async () => {
+  const addFolderWhileSorting = async (picked: string[], sub: boolean) => {
     if (isProcessing || exitDir) return;
-    const chosen = await open({ directory: true, multiple: true, title: "Tambah folder" });
-    const picked = Array.isArray(chosen) ? chosen : chosen ? [chosen] : [];
     const folders = picked.filter((f) => !sourceFolders.includes(f));
     if (folders.length === 0) return;
-    const subs = includeSub ? folders : [];
+    const subs = sub ? folders : [];
     try {
       const listed = mergePhotos(
         await Promise.all(
@@ -590,7 +591,9 @@ function App() {
     }
   };
 
-  const startSorting = async () => {
+  const startSorting = async (foldersArg?: string[], subArg?: boolean) => {
+    const srcFolders = foldersArg ?? sourceFolders;
+    const subOpt = subArg ?? includeSub;
     try {
       // Sesi gabungan: folder yang tersimpan ikut dibawa kalau sesi dilanjutkan.
       let saved: Record<string, unknown> | null = null;
@@ -602,17 +605,17 @@ function App() {
       }
       const sf = saved?.folders;
       const savedFolders = Array.isArray(sf) ? sf.filter((x): x is string => typeof x === "string") : [];
-      const scanFolders = addFolders(sourceFolders, savedFolders);
+      const scanFolders = addFolders(srcFolders, savedFolders);
       const ss = saved?.subs;
       const savedSubs = Array.isArray(ss) ? ss.filter((x): x is string => typeof x === "string") : [];
-      const scanSubs = resolveSubs(sourceFolders, includeSub, savedFolders, savedSubs);
+      const scanSubs = resolveSubs(srcFolders, subOpt, savedFolders, savedSubs);
 
       const scan = async (): Promise<PhotoEntry[]> => {
         const listed = mergePhotos(
           await Promise.all(
             scanFolders.map((f) =>
               invoke<PhotoEntry[]>("list_photos", { folder: f, recursive: scanSubs.includes(f) }).catch((e) => {
-                if (sourceFolders.includes(f)) throw e;
+                if (srcFolders.includes(f)) throw e;
                 return [] as PhotoEntry[]; // folder tersimpan yang sudah tidak ada
               }),
             ),
@@ -678,7 +681,7 @@ function App() {
       }
       if (!useSaved) {
         // Tanpa sesi: hanya foto dari folder yang dipilih sekarang.
-        photos = photos.filter((p) => owningFolder(p.path, sourceFolders) !== null);
+        photos = photos.filter((p) => owningFolder(p.path, srcFolders) !== null);
         startQueue = photos;
       }
       if (photos.length === 0) {
@@ -687,7 +690,7 @@ function App() {
       }
       origIdx.current = new Map(photos.map((p, i) => [p.path, i + 1]));
       setMediaFilter(photos.some((p) => p.kind === "image") ? "image" : "video");
-      const active = useSaved ? scanFolders : sourceFolders;
+      const active = useSaved ? scanFolders : srcFolders;
       setSourceFolders(active);
       setSubFolders(scanSubs.filter((f) => active.includes(f)));
       setSourceFolder(active[0] ?? "");
@@ -757,7 +760,7 @@ function App() {
       setStage("sorting");
     } catch (e) {
       pushToast(String(e), "error");
-      setStage("setup");
+      setStage("sorting");
     }
   };
 
@@ -2217,7 +2220,7 @@ function App() {
 
   const resetApp = () => {
     invoke("clear_session", { key: POOL_KEY }).catch(() => {});
-    setStage("setup");
+    setStage("sorting");
     setSourceFolder("");
     setSourceFolders([]);
     setSubFolders([]);
@@ -2435,7 +2438,7 @@ function App() {
         onPickSource={pickSourceFolder}
         includeSub={includeSub}
         onIncludeSub={setIncludeSub}
-        onStart={startSorting}
+        onStart={() => startSorting()}
         cacheBytes={cache.cacheBytes}
         confirmClear={cache.confirmClear}
         clearing={cache.clearing}
@@ -2590,7 +2593,7 @@ function App() {
         isExiting={isExiting}
         onOpenShortcuts={() => setShortcutsOpen(true)}
         onFinish={finishSorting}
-        onAddFolder={addFolderWhileSorting}
+        onAddFolder={() => setAddOpen(true)}
       />
 
       <div className="sorting-layout">
@@ -2680,12 +2683,14 @@ function App() {
                       <TrayGlyph large />
                     </span>
                     <span className="empty-title">
-                      {queue.length > 0 ? "Tidak ada lagi di pilihan ini" : "Tumpukan habis"}
+                      {sourceFolders.length === 0 ? "Belum ada folder" : queue.length > 0 ? "Tidak ada lagi di pilihan ini" : "Tumpukan habis"}
                     </span>
                     <span className="hint-inline">
                       {queue.length > 0
                         ? "Masih ada jenis lain di antrean, pindah lewat pilihan di atas."
-                        : <>Klik &quot;Selesai&quot; untuk melihat hasil roll ini.</>}
+                        : sourceFolders.length === 0
+                          ? <button type="button" className="primary" onClick={() => setAddOpen(true)}>Tambah folder</button>
+                          : <>Klik &quot;Selesai&quot; untuk melihat hasil roll ini.</>}
                     </span>
                   </div>
                 )}
@@ -2770,6 +2775,18 @@ function App() {
       {/* PDF full viewer — dibuka dari tombol "Lihat PDF" */}
       <Presence show={shortcutsOpen}>
         <ShortcutsModal onClose={() => setShortcutsOpen(false)} />
+      </Presence>
+
+      <Presence show={addOpen}>
+        <AddFolderDialog
+          activeFolders={sourceFolders}
+          onClose={() => setAddOpen(false)}
+          onConfirm={(folders, withSub) => {
+            setAddOpen(false);
+            if (addMode(sourceFolders.length) === "first") void startSorting(folders, withSub);
+            else void addFolderWhileSorting(folders, withSub);
+          }}
+        />
       </Presence>
 
       <Presence show={infoOpen && !!visibleQueue[0]} ms={160}>
