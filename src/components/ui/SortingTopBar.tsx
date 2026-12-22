@@ -12,6 +12,7 @@ type Props = {
   isExiting: boolean;
   onOpenShortcuts: () => void;
   onFinish: () => void;
+  onAddFolder?: () => void;
 };
 
 const ImageIcon = () => (
@@ -67,6 +68,17 @@ export default function SortingTopBar(p: Props) {
         ))}
       </div>
       <div className="top-bar-actions">
+        {p.onAddFolder && (
+          <button
+            type="button"
+            className="ghost-btn"
+            disabled={p.isProcessing || p.isExiting}
+            onClick={p.onAddFolder}
+            title="Tambah folder tanpa kehilangan pilihan"
+          >
+            + Folder
+          </button>
+        )}
         <button
           className="ghost-btn help-btn"
           onClick={p.onOpenShortcuts}

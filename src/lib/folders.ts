@@ -24,3 +24,13 @@ export function mergePhotos(lists: PhotoEntry[][]): PhotoEntry[] {
 }
 
 export const folderLabel = (f: string) => f.split(/[\\/]/).filter(Boolean).pop() ?? f;
+
+// Foto dari folder baru yang belum ada di antrean maupun pilihan.
+export function freshPhotos(
+  incoming: PhotoEntry[],
+  queue: PhotoEntry[],
+  selected: PhotoEntry[],
+): PhotoEntry[] {
+  const taken = new Set([...queue, ...selected].map((p) => p.path));
+  return incoming.filter((p) => !taken.has(p.path));
+}

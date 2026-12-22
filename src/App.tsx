@@ -10,7 +10,7 @@ import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import { open, ask } from "@tauri-apps/plugin-dialog";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import "./App.css";
-import { addFolders, removeFolder, mergePhotos } from "./lib/folders";
+import { addFolders, removeFolder, mergePhotos, freshPhotos } from "./lib/folders";
 import { restoreSession } from "./lib/session";
 import { useExport } from "./hooks/useExport";
 import { useToasts } from "./hooks/useToasts";
@@ -521,6 +521,67 @@ function App() {
     }, 600);
     return () => window.clearTimeout(timer);
   }, [stage, sourceFolder, queue, selectedPhotos, renames]);
+
+  // Tambah folder di tengah sortir: foto baru masuk di depan, pilihan lama tetap.
+  const addFolderWhileSorting = async () => {
+    if (isProcessing || exitDir) return;
+    const chosen = await open({ directory: true, multiple: true, title: "Tambah folder" });
+    const picked = Array.isArray(chosen) ? chosen : chosen ? [chosen] : [];
+    const folders = picked.filter((f) => !sourceFolders.includes(f));
+    if (folders.length === 0) return;
+    try {
+      const listed = mergePhotos(
+        await Promise.all(
+          folders.map((f) =>
+            invoke<PhotoEntry[]>("list_photos", { folder: f, recursive: includeSub }),
+          ),
+        ),
+      );
+      let fresh = freshPhotos(listed, queue, selectedPhotos);
+      if (fresh.length === 0) {
+        pushToast("Folder tidak berisi foto atau video baru.");
+        return;
+      }
+      try {
+        const meta = (
+          await Promise.all(
+            folders.map((f) =>
+              invoke<{ path: string; modified: number; size: number }[]>("scan_media", {
+                folder: f,
+                recursive: includeSub,
+              }),
+            ),
+          )
+        ).flat();
+        fileSizes.current = new Map([...fileSizes.current, ...meta.map((m) => [m.path, m.size] as [string, number])]);
+        fileMods.current = new Map([...fileMods.current, ...meta.map((m) => [m.path, m.modified] as [string, number])]);
+        fresh = sortPhotos(fresh, sortModeRef.current, fileSizes.current, fileMods.current);
+      } catch (e) {
+        console.warn("Gagal mengurutkan folder tambahan:", e);
+      }
+      pushToast("Memuat folder tambahan", "wait", "add-folder", 60000, { title: "Menambah folder" });
+      await Promise.race([
+        new Promise<void>((resolve) => {
+          void prefetchAllImages(fresh, () => {}, {
+            priority: fresh,
+            readyCount: READY_COUNT,
+            onReady: resolve,
+          });
+        }),
+        new Promise<void>((r) => window.setTimeout(r, 15000)),
+      ]);
+      dismissToast("add-folder");
+      fresh.slice(0, READY_COUNT).forEach((p) => batchOk.current.add(p.path));
+      fresh.forEach((p, i) => origIdx.current.set(p.path, totalLoaded + i + 1));
+      setSourceFolders(addFolders(sourceFolders, folders));
+      setTotalLoaded((n) => n + fresh.length);
+      setQueue((prev) => [...fresh, ...prev]);
+      pushToast(`${fresh.length} file dari ${folders.length} folder ditambahkan.`, "success", "add-folder", 2500);
+    } catch (e) {
+      dismissToast("add-folder");
+      pushToast(String(e), "error");
+    }
+  };
 
   const startSorting = async () => {
     try {
@@ -2495,6 +2556,7 @@ function App() {
         isExiting={isExiting}
         onOpenShortcuts={() => setShortcutsOpen(true)}
         onFinish={finishSorting}
+        onAddFolder={addFolderWhileSorting}
       />
 
       <div className="sorting-layout">
