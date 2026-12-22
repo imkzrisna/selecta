@@ -1,0 +1,26 @@
+import type { PhotoEntry } from "./types";
+
+// Tambah folder ke daftar tanpa duplikat (urutan pemilihan dipertahankan).
+export function addFolders(current: string[], picked: string[]): string[] {
+  const out = [...current];
+  for (const f of picked) if (f && !out.includes(f)) out.push(f);
+  return out;
+}
+
+export const removeFolder = (current: string[], folder: string) =>
+  current.filter((f) => f !== folder);
+
+// Gabungkan hasil scan beberapa folder; file yang sama (path sama) hanya sekali.
+export function mergePhotos(lists: PhotoEntry[][]): PhotoEntry[] {
+  const seen = new Set<string>();
+  const out: PhotoEntry[] = [];
+  for (const list of lists)
+    for (const p of list)
+      if (!seen.has(p.path)) {
+        seen.add(p.path);
+        out.push(p);
+      }
+  return out;
+}
+
+export const folderLabel = (f: string) => f.split(/[\\/]/).filter(Boolean).pop() ?? f;
