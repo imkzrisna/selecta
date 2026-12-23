@@ -12,10 +12,10 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import "./App.css";
 import AddFolderDialog from "./components/ui/AddFolderDialog";
 import { addMode } from "./lib/addFolder";
-import { queueForFolder, folderStats } from "./lib/activeFolder";
+import { queueForFolder, folderStats, nextWithRemaining } from "./lib/activeFolder";
 import { folderProgress } from "./lib/progress";
 import FolderSwitcher from "./components/ui/FolderSwitcher";
-import { addFolders, mergePhotos, freshPhotos, resolveSubs } from "./lib/folders";
+import { addFolders, mergePhotos, freshPhotos, resolveSubs, folderLabel } from "./lib/folders";
 import { POOL_KEY } from "./lib/poolSession";
 import { owningFolder } from "./lib/paths";
 import { restoreSession } from "./lib/session";
@@ -2522,6 +2522,8 @@ function App() {
   const enterRot = current
     ? -3 + seededOffset(current.path, 1).rotate * 0.5
     : -3;
+  const scoped = queueForFolder(queue, activeFolder, sourceFolders);
+  const nextFolder = nextWithRemaining(folderStats(sourceFolders, queue, selectedPhotos), activeFolder);
   const prog = folderProgress(activeFolder, sourceFolders, queue, selectedPhotos, origIdx.current, current?.path);
   const isExiting = exitDir !== null;
   const frontPath = current?.path ?? "";
@@ -2650,10 +2652,12 @@ function App() {
                       <TrayGlyph large />
                     </span>
                     <span className="empty-title">
-                      {sourceFolders.length === 0 ? "Belum ada folder" : queue.length > 0 ? "Tidak ada lagi di pilihan ini" : "Tumpukan habis"}
+                      {sourceFolders.length === 0 ? "Belum ada folder" : scoped.length === 0 && nextFolder ? "Folder ini selesai" : scoped.length > 0 ? "Tidak ada lagi di pilihan ini" : "Tumpukan habis"}
                     </span>
                     <span className="hint-inline">
-                      {queue.length > 0
+                      {scoped.length === 0 && nextFolder
+                        ? <button type="button" className="primary" onClick={() => setActiveFolder(nextFolder)}>Lanjut ke {folderLabel(nextFolder)}</button>
+                        : scoped.length > 0
                         ? "Masih ada jenis lain di antrean, pindah lewat pilihan di atas."
                         : sourceFolders.length === 0
                           ? <>
