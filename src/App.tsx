@@ -12,6 +12,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import "./App.css";
 import AddFolderDialog from "./components/ui/AddFolderDialog";
 import { addMode } from "./lib/addFolder";
+import { queueForFolder } from "./lib/activeFolder";
 import { addFolders, mergePhotos, freshPhotos, folderLabel, resolveSubs } from "./lib/folders";
 import { POOL_KEY } from "./lib/poolSession";
 import { owningFolder } from "./lib/paths";
@@ -108,6 +109,8 @@ function App() {
   const [sourceFolders, setSourceFolders] = useState<string[]>([]);
   const [subFolders, setSubFolders] = useState<string[]>([]);
   const [addOpen, setAddOpen] = useState(false);
+  // Folder yang antreannya sedang tampil; null = semua folder.
+  const [activeFolder, setActiveFolder] = useState<string | null>(null);
   const {
     destFolder, setDestFolder, exportMode, setExportMode, exportZipName, setExportZipName,
     exportOutput, setExportOutput, pickDestFolder, runExport,
@@ -568,6 +571,7 @@ function App() {
       fresh.slice(0, READY_COUNT).forEach((p) => batchOk.current.add(p.path));
       fresh.forEach((p, i) => origIdx.current.set(p.path, totalLoaded + i + 1));
       setSourceFolders(addFolders(sourceFolders, folders));
+      setActiveFolder(folders[0]);
       setSubFolders((prev) => addFolders(prev, subs));
       setTotalLoaded((n) => n + fresh.length);
       setQueue((prev) => [...fresh, ...prev]);
@@ -678,6 +682,7 @@ function App() {
       origIdx.current = new Map(photos.map((p, i) => [p.path, i + 1]));
       setMediaFilter(photos.some((p) => p.kind === "image") ? "image" : "video");
       const active = useSaved ? scanFolders : srcFolders;
+      setActiveFolder(active[0] ?? null);
       setSourceFolders(active);
       setSubFolders(scanSubs.filter((f) => active.includes(f)));
       setSourceFolder(active[0] ?? "");
@@ -756,10 +761,10 @@ function App() {
   // merender PDF sendiri lewat pdfjs-dist + convertFileSrc.
   const visibleQueue = useMemo(
     () =>
-      mediaFilter === "all"
-        ? queue
-        : queue.filter((p) => p.kind === mediaFilter),
-    [queue, mediaFilter],
+      queueForFolder(queue, activeFolder, sourceFolders).filter(
+        (p) => mediaFilter === "all" || p.kind === mediaFilter,
+      ),
+    [queue, mediaFilter, activeFolder, sourceFolders],
   );
 
   useEffect(() => {
@@ -2210,6 +2215,7 @@ function App() {
     setStage("sorting");
     setSourceFolder("");
     setSourceFolders([]);
+    setActiveFolder(null);
     setSubFolders([]);
     setDestFolder("");
     savedTotal.current = 0;
