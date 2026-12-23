@@ -13,6 +13,7 @@ import "./App.css";
 import AddFolderDialog from "./components/ui/AddFolderDialog";
 import { addMode } from "./lib/addFolder";
 import { queueForFolder, folderStats } from "./lib/activeFolder";
+import { folderProgress } from "./lib/progress";
 import FolderSwitcher from "./components/ui/FolderSwitcher";
 import { addFolders, mergePhotos, freshPhotos, resolveSubs } from "./lib/folders";
 import { POOL_KEY } from "./lib/poolSession";
@@ -2521,7 +2522,7 @@ function App() {
   const enterRot = current
     ? -3 + seededOffset(current.path, 1).rotate * 0.5
     : -3;
-  const frameNumber = totalLoaded - queue.length + 1;
+  const prog = folderProgress(activeFolder, sourceFolders, queue, selectedPhotos, origIdx.current, current?.path);
   const isExiting = exitDir !== null;
   const frontPath = current?.path ?? "";
   const frontSrc =
@@ -2532,9 +2533,7 @@ function App() {
       : undefined;
   const frontWaited = false;
   const nextNotReady = isLockedRef.current();
-  const percentDone = totalLoaded
-    ? Math.round(((frameNumber - 1) / totalLoaded) * 100)
-    : 0;
+  const percentDone = prog.percent;
 
   return (
     <div className={`container sorting-screen${immersive ? " immersive" : ""}`}>
@@ -2637,8 +2636,8 @@ function App() {
                       frontWaited={frontWaited}
                       setFrontNat={setFrontNat}
                       setSkipResizeAnim={setSkipResizeAnim}
-                      frameNumber={origIdx.current.get(current?.path ?? "") || frameNumber}
-                      totalLoaded={totalLoaded}
+                      frameNumber={prog.frame}
+                      totalLoaded={prog.total}
                     />
                   )}
 
