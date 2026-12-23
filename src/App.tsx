@@ -12,8 +12,9 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import "./App.css";
 import AddFolderDialog from "./components/ui/AddFolderDialog";
 import { addMode } from "./lib/addFolder";
-import { queueForFolder } from "./lib/activeFolder";
-import { addFolders, mergePhotos, freshPhotos, folderLabel, resolveSubs } from "./lib/folders";
+import { queueForFolder, folderStats } from "./lib/activeFolder";
+import FolderSwitcher from "./components/ui/FolderSwitcher";
+import { addFolders, mergePhotos, freshPhotos, resolveSubs } from "./lib/folders";
 import { POOL_KEY } from "./lib/poolSession";
 import { owningFolder } from "./lib/paths";
 import { restoreSession } from "./lib/session";
@@ -105,7 +106,6 @@ const UNDO_HELD_MS = 300;
 
 function App() {
   const [stage, setStage] = useState<Stage>("sorting");
-  const [sourceFolder, setSourceFolder] = useState<string>("");
   const [sourceFolders, setSourceFolders] = useState<string[]>([]);
   const [subFolders, setSubFolders] = useState<string[]>([]);
   const [addOpen, setAddOpen] = useState(false);
@@ -685,7 +685,6 @@ function App() {
       setActiveFolder(active[0] ?? null);
       setSourceFolders(active);
       setSubFolders(scanSubs.filter((f) => active.includes(f)));
-      setSourceFolder(active[0] ?? "");
       setQueue(startQueue);
       setSelectedPhotos(startSelected);
       setRenames(startRenames);
@@ -2213,7 +2212,6 @@ function App() {
   const resetApp = () => {
     invoke("clear_session", { key: POOL_KEY }).catch(() => {});
     setStage("sorting");
-    setSourceFolder("");
     setSourceFolders([]);
     setActiveFolder(null);
     setSubFolders([]);
@@ -2554,7 +2552,7 @@ function App() {
 
       <SortingTopBar
         percentDone={percentDone}
-        queue={queue}
+        queue={queueForFolder(queue, activeFolder, sourceFolders)}
         selectedCount={selectedCount}
         totalLoaded={totalLoaded}
         mediaFilter={mediaFilter}
@@ -2700,14 +2698,12 @@ function App() {
           />
           <div className="side-card">
             <div className="side-card-title">Sumber</div>
-            <div className="side-dest">
-              <span className="side-dest-name">
-                {sourceFolders.length > 1 ? folderLabel(sourceFolders[0]) + " +" + (sourceFolders.length - 1) : folderLabel(sourceFolder)}
-              </span>
-              <span className="side-dest-path mono" title={sourceFolders.join(", ")}>
-                {sourceFolders.length > 1 ? sourceFolders.length + " folder" : sourceFolder}
-              </span>
-            </div>
+            <FolderSwitcher
+              stats={folderStats(sourceFolders, queue, selectedPhotos)}
+              active={activeFolder}
+              disabled={isExiting || isProcessing}
+              onSelect={setActiveFolder}
+            />
           </div>
 
         </aside>

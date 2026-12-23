@@ -35,3 +35,5 @@ export function folderStats(
 export function nextWithRemaining(stats: FolderStat[], active: string | null): string | null {
   return stats.find((s) => s.folder !== active && s.remaining > 0)?.folder ?? null;
 }
+
+export const statLabel = (s: FolderStat) => `${s.remaining} sisa · ${s.selected} terpilih`;

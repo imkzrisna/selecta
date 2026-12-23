@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { folderStats, nextWithRemaining, queueForFolder } from "./activeFolder";
+import { folderStats, nextWithRemaining, queueForFolder, statLabel } from "./activeFolder";
 import type { PhotoEntry } from "./types";
 
 const mk = (dir: string, n: number): PhotoEntry[] =>
@@ -38,5 +38,11 @@ describe("activeFolder", () => {
     ];
     expect(nextWithRemaining(s, "/A")).toBe("/B");
     expect(nextWithRemaining(s, "/B")).toBeNull();
+  });
+});
+
+describe("statLabel", () => {
+  it("menampilkan sisa dan terpilih", () => {
+    expect(statLabel({ folder: "/A", remaining: 10, selected: 13 })).toBe("10 sisa · 13 terpilih");
   });
 });

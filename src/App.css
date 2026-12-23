@@ -6396,3 +6396,17 @@ input, textarea {
   color: var(--muted); font-size: 12px; cursor: pointer;
 }
 .empty-tools button.restore-link:hover:not(:disabled) { color: var(--ink); background: var(--surface-sunken); }
+
+/* Pemilih folder di kartu Sumber */
+.folder-switch { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.folder-opt {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%;
+  padding: 8px 10px; border: 1px solid transparent; border-radius: 8px;
+  background: transparent; color: var(--ink); text-align: left; cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.folder-opt:hover:not(:disabled) { background: var(--surface-sunken); }
+.folder-opt.is-active { border-color: var(--accent); background: var(--accent-soft); }
+.folder-opt:disabled { opacity: 0.6; cursor: default; }
+.folder-opt-name { font-size: 13px; font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.folder-opt-stat { font-size: 11px; color: var(--muted); }
