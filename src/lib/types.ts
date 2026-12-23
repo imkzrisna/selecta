@@ -6,7 +6,7 @@ export type PhotoEntry = {
   kind: PhotoKind;
 };
 
-export type Stage = "setup" | "preparing" | "sorting" | "review" | "export" | "done";
+export type Stage = "preparing" | "sorting" | "review" | "export" | "done";
 
 export type ExitDirection = "left" | "right" | null;
 

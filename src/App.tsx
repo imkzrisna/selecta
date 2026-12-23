@@ -7,12 +7,12 @@ import {
   useReducer,
 } from "react";
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
-import { open, ask } from "@tauri-apps/plugin-dialog";
+import { ask } from "@tauri-apps/plugin-dialog";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import "./App.css";
 import AddFolderDialog from "./components/ui/AddFolderDialog";
 import { addMode } from "./lib/addFolder";
-import { addFolders, removeFolder, mergePhotos, freshPhotos, folderLabel, resolveSubs } from "./lib/folders";
+import { addFolders, mergePhotos, freshPhotos, folderLabel, resolveSubs } from "./lib/folders";
 import { POOL_KEY } from "./lib/poolSession";
 import { owningFolder } from "./lib/paths";
 import { restoreSession } from "./lib/session";
@@ -29,7 +29,8 @@ import SortingControls from "./components/ui/SortingControls";
 import BackStack from "./components/ui/BackStack";
 import FrontCard from "./components/ui/FrontCard";
 import ExportScreen from "./components/screens/ExportScreen";
-import SetupScreen from "./components/screens/SetupScreen";
+import EmptyTools from "./components/ui/EmptyTools";
+import { isIdleScreen } from "./lib/cacheStage";
 import PreparingScreen from "./components/screens/PreparingScreen";
 import DoneScreen from "./components/screens/DoneScreen";
 import ReviewScreen from "./components/screens/ReviewScreen";
@@ -104,7 +105,6 @@ const UNDO_HELD_MS = 300;
 function App() {
   const [stage, setStage] = useState<Stage>("sorting");
   const [sourceFolder, setSourceFolder] = useState<string>("");
-  const [includeSub, setIncludeSub] = useState(false);
   const [sourceFolders, setSourceFolders] = useState<string[]>([]);
   const [subFolders, setSubFolders] = useState<string[]>([]);
   const [addOpen, setAddOpen] = useState(false);
@@ -368,19 +368,6 @@ function App() {
   };
 
   // --- Pilih folder sumber foto ---
-  const pickSourceFolder = async () => {
-    const selected = await open({
-      directory: true,
-      multiple: true,
-      title: "Pilih folder berisi foto",
-    });
-    const picked = Array.isArray(selected) ? selected : selected ? [selected] : [];
-    if (picked.length > 0) {
-      const next = addFolders(sourceFolders, picked);
-      setSourceFolders(next);
-      setSourceFolder(next[0] ?? "");
-    }
-  };
 
   // --- Pilih folder tujuan (foto yang dipilih) ---
 
@@ -593,7 +580,7 @@ function App() {
 
   const startSorting = async (foldersArg?: string[], subArg?: boolean) => {
     const srcFolders = foldersArg ?? sourceFolders;
-    const subOpt = subArg ?? includeSub;
+    const subOpt = subArg ?? false;
     try {
       // Sesi gabungan: folder yang tersimpan ikut dibawa kalau sesi dilanjutkan.
       let saved: Record<string, unknown> | null = null;
@@ -943,7 +930,7 @@ function App() {
   };
 
   useEffect(() => {
-    if (stage === "setup" || stage === "preparing") batchOk.current.clear();
+    if (isIdleScreen(stage, sourceFolders.length) || stage === "preparing") batchOk.current.clear();
   }, [stage]);
 
   const holdFrontPath = visibleQueue[0]?.path;
@@ -2282,7 +2269,7 @@ function App() {
     stage,
   );
 
-  const cache = useCacheManager(stage);
+  const cache = useCacheManager(stage, sourceFolders.length);
 
   // Tidak ada yang bisa ditarik: seret bawaan WebView (gambar ke Finder/desktop)
   // dan menjatuhkan file ke jendela dimatikan. Semua kontrol lewat keyboard.
@@ -2423,29 +2410,6 @@ function App() {
       </Presence>
     </>
   );
-
-  if (stage === "setup") {
-    return (
-      <SetupScreen
-        toasts={ToastStack}
-        sourceFolder={sourceFolder}
-        folders={sourceFolders}
-        onRemoveFolder={(f) => {
-          const next = removeFolder(sourceFolders, f);
-          setSourceFolders(next);
-          setSourceFolder(next[0] ?? "");
-        }}
-        onPickSource={pickSourceFolder}
-        includeSub={includeSub}
-        onIncludeSub={setIncludeSub}
-        onStart={() => startSorting()}
-        cacheBytes={cache.cacheBytes}
-        confirmClear={cache.confirmClear}
-        clearing={cache.clearing}
-        onClearCache={cache.clearCache}
-      />
-    );
-  }
 
   if (stage === "preparing") {
     return (
@@ -2689,7 +2653,15 @@ function App() {
                       {queue.length > 0
                         ? "Masih ada jenis lain di antrean, pindah lewat pilihan di atas."
                         : sourceFolders.length === 0
-                          ? <button type="button" className="primary" onClick={() => setAddOpen(true)}>Tambah folder</button>
+                          ? <>
+                            <button type="button" className="primary" onClick={() => setAddOpen(true)}>Tambah folder</button>
+                            <EmptyTools
+                              cacheBytes={cache.cacheBytes}
+                              confirmClear={cache.confirmClear}
+                              clearing={cache.clearing}
+                              onClearCache={cache.clearCache}
+                            />
+                          </>
                           : <>Klik &quot;Selesai&quot; untuk melihat hasil roll ini.</>}
                     </span>
                   </div>

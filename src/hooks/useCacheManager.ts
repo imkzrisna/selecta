@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { Stage } from "../lib/types";
+import { cacheActive } from "../lib/cacheStage";
 
 const CACHE_LIMIT = 500 * 1024 * 1024;
 
 // Ukuran cache, tombol bersihkan (konfirmasi 2 klik), dan trim otomatis.
-export function useCacheManager(stage: Stage) {
+export function useCacheManager(stage: Stage, folderCount: number) {
+  const active = cacheActive(stage, folderCount);
   const [cacheBytes, setCacheBytes] = useState<number | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [clearing, setClearing] = useState(false);
@@ -17,8 +19,8 @@ export function useCacheManager(stage: Stage) {
   }, []);
 
   useEffect(() => {
-    if (stage === "setup") refreshCacheSize();
-  }, [stage, refreshCacheSize]);
+    if (active) refreshCacheSize();
+  }, [active, refreshCacheSize]);
 
   useEffect(() => {
     if (!confirmClear) return;
@@ -27,11 +29,11 @@ export function useCacheManager(stage: Stage) {
   }, [confirmClear]);
 
   useEffect(() => {
-    if (stage !== "setup" && stage !== "done") return;
+    if (!active) return;
     invoke("trim_cache", { maxBytes: CACHE_LIMIT })
       .then(() => refreshCacheSize())
       .catch(() => {});
-  }, [stage, refreshCacheSize]);
+  }, [active, refreshCacheSize]);
 
   const clearCache = async () => {
     if (!confirmClear) {
