@@ -477,66 +477,6 @@ fn dest_inside_source(source: String, dest: String) -> bool {
     is_inside(Path::new(&dest), Path::new(&source))
 }
 
-// 3. Pindahkan (move) foto/PDF/video yang dipilih ke folder tujuan
-#[tauri::command]
-fn move_photo(
-    source: String,
-    dest_folder: String,
-    new_name: Option<String>,
-) -> Result<String, String> {
-    let src = Path::new(&source);
-    let dest_dir = Path::new(&dest_folder);
-
-    if !dest_dir.exists() {
-        fs::create_dir_all(dest_dir).map_err(|e| e.to_string())?;
-    }
-
-    let orig_name = src
-        .file_name()
-        .ok_or_else(|| "Nama file tidak valid".to_string())?
-        .to_string_lossy()
-        .to_string();
-    let chosen = match new_name.as_deref().map(str::trim) {
-        Some(n) if !n.is_empty() => {
-            if n.contains('/') || n.contains('\\') || n == "." || n == ".." {
-                return Err("Nama file tidak valid".into());
-            }
-            n.to_string()
-        }
-        _ => orig_name,
-    };
-    let chosen_path = Path::new(&chosen);
-    let stem = chosen_path
-        .file_stem()
-        .unwrap_or_default()
-        .to_string_lossy()
-        .to_string();
-    let ext = chosen_path
-        .extension()
-        .map(|e| e.to_string_lossy().to_string());
-    let dest_path = dest_dir.join(&chosen);
-
-    let final_dest = if dest_path.exists() {
-        let mut counter = 1;
-        loop {
-            let candidate_name = match &ext {
-                Some(e) => format!("{}_{}.{}", stem, counter, e),
-                None => format!("{}_{}", stem, counter),
-            };
-            let candidate = dest_dir.join(candidate_name);
-            if !candidate.exists() {
-                break candidate;
-            }
-            counter += 1;
-        }
-    } else {
-        dest_path
-    };
-
-    fs::rename(src, &final_dest).map_err(|e| e.to_string())?;
-    Ok(final_dest.to_string_lossy().to_string())
-}
-
 // 4. Export: salin / konversi JPG / bungkus ZIP ke folder tujuan.
 #[derive(Deserialize)]
 struct ExportItem {
@@ -1196,7 +1136,6 @@ pub fn run() {
             list_photos,
             get_preview,
             get_video_thumbnail,
-            move_photo,
             scan_media,
             export_files,
             dest_inside_source,
