@@ -6474,3 +6474,30 @@ input, textarea {
 .done-fail strong { display: block; color: var(--reject); margin-bottom: 4px; }
 .done-fail ul { margin: 0; padding-left: 16px; }
 .done-fail-note { display: block; margin-top: 6px; color: var(--muted); }
+
+/* Panel info: kelompok, stagger, salin path */
+.info-panel .info-group {
+  margin-top: 8px;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.info-panel .info-row:not(.info-name) { animation: info-row-in 240ms var(--ease) backwards; animation-delay: calc(var(--i, 0) * 35ms); }
+@keyframes info-row-in { from { opacity: 0; translate: 0 6px; } }
+.info-panel .info-copy {
+  margin-top: 10px;
+  width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-sunken);
+  color: var(--ink);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.info-panel .info-copy:hover { background: var(--surface-hover); }
+@media (prefers-reduced-motion: reduce) {
+  .info-panel .info-row:not(.info-name) { animation: none; }
+}
