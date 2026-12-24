@@ -6557,3 +6557,8 @@ input, textarea {
   transition: background-color 0.15s ease;
 }
 .info-panel .info-expand:hover { background: var(--surface-hover); }
+
+/* Panel info bisa diklik (tombol buka nama dan salin path) */
+.info-panel,
+.info-panel * { pointer-events: auto; }
+.info-panel { user-select: text; }
