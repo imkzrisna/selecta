@@ -1,35 +1,16 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { SortMode, UndoMode } from "../../lib/types";
+import type { UndoMode } from "../../lib/types";
 import Presence from "./Presence";
 
-type Id = "sort" | "undo";
 type Opt = { value: string; title: string; desc: string };
 
-const SORT_OPTS: Opt[] = [
-  { value: "newest", title: "Terbaru", desc: "Tanggal ubah terbaru dulu" },
-  { value: "oldest", title: "Terlama", desc: "Tanggal ubah terlama dulu" },
-  { value: "name", title: "Nama", desc: "A sampai Z, angka diurutkan alami" },
-  { value: "size", title: "Ukuran", desc: "File terbesar dulu" },
-];
 const UNDO_OPTS: Opt[] = [
   { value: "all", title: "Semua gerakan", desc: "Membatalkan lewati dan pilih" },
   { value: "queue", title: "Antrean saja", desc: "Hanya mengembalikan yang dilewati" },
 ];
-const SORT_LABEL: Record<string, string> = {
-  newest: "Terbaru",
-  oldest: "Terlama",
-  name: "Nama",
-  size: "Ukuran",
-};
 const UNDO_LABEL: Record<string, string> = { all: "Semua gerakan", queue: "Antrean saja" };
 const UNDO_BUBBLE: Record<string, string> = { all: "Semua", queue: "Antrean" };
 
-const SortIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M5 3v11.5M2.5 12 5 14.5 7.5 12" />
-    <path d="M9.5 4.5H12M9.5 8h4.5M9.5 11.5H16" />
-  </svg>
-);
 const UndoIcon = () => (
   <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M7 4H5.5A2.5 2.5 0 0 0 3 6.5v6A2.5 2.5 0 0 0 5.5 15h6a2.5 2.5 0 0 0 2.5-2.5v-1" />
@@ -39,19 +20,17 @@ const UndoIcon = () => (
 );
 
 type Props = {
-  sortMode: SortMode;
-  onSortMode: (m: SortMode) => void;
   undoMode: UndoMode;
   onUndoMode: (m: UndoMode) => void;
 };
 
 export default function SideQuickMenu(p: Props) {
-  const [open, setOpen] = useState<Id | null>(null);
+  const [open, setOpen] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
   const [pos, setPos] = useState({ top: 0, right: 0 });
   const [ind, setInd] = useState<{ top: number; height: number } | null>(null);
   const [indAnim, setIndAnim] = useState(false);
-  const [pulse, setPulse] = useState<Record<Id, number>>({ sort: 0, undo: 0 });
+  const [pulse, setPulse] = useState(0);
   const [bubble, setBubble] = useState<{ n: number; text: string } | null>(null);
 
   const rootRef = useRef<HTMLDivElement>(null);
@@ -60,13 +39,10 @@ export default function SideQuickMenu(p: Props) {
   const applyTimer = useRef<number | null>(null);
   const bubbleTimer = useRef<number | null>(null);
   const bubbleN = useRef(0);
-  // Selalu pakai fungsi terbaru, karena perubahan diterapkan setelah jeda animasi.
   const latest = useRef(p);
   latest.current = p;
 
-  const current: Record<Id, string> = { sort: p.sortMode, undo: p.undoMode };
-  const value = open ? current[open] : "";
-  const shown = pending ?? value;
+  const shown = pending ?? p.undoMode;
 
   useEffect(() => {
     return () => {
@@ -80,12 +56,12 @@ export default function SideQuickMenu(p: Props) {
     const down = (e: MouseEvent) => {
       const t = e.target as Node;
       if (rootRef.current?.contains(t) || popRef.current?.contains(t)) return;
-      setOpen(null);
+      setOpen(false);
     };
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(null);
+      if (e.key === "Escape") setOpen(false);
     };
-    const close = () => setOpen(null);
+    const close = () => setOpen(false);
     document.addEventListener("mousedown", down);
     document.addEventListener("keydown", key);
     window.addEventListener("resize", close);
@@ -96,7 +72,6 @@ export default function SideQuickMenu(p: Props) {
     };
   }, [open]);
 
-  // Penanda pilihan: diukur dari opsi aktif, meluncur saat pilihan berganti.
   useLayoutEffect(() => {
     setIndAnim(false);
   }, [open]);
@@ -114,69 +89,38 @@ export default function SideQuickMenu(p: Props) {
     return () => cancelAnimationFrame(id);
   }, [open]);
 
-  const toggle = (id: Id) => {
+  const toggle = () => {
     if (pending) return;
-    if (open === id) {
-      setOpen(null);
+    if (open) {
+      setOpen(false);
       return;
     }
     const r = rootRef.current?.getBoundingClientRect();
     if (r) setPos({ top: r.bottom + 8, right: Math.max(8, window.innerWidth - r.right) });
-    setOpen(id);
+    setOpen(true);
   };
 
   const choose = (v: string) => {
     if (!open || pending) return;
-    const id = open;
-    if (v === current[id]) {
-      setOpen(null);
+    if (v === p.undoMode) {
+      setOpen(false);
       return;
     }
-    setPending(v); // penanda meluncur ke opsi baru
+    setPending(v);
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     applyTimer.current = window.setTimeout(() => {
       applyTimer.current = null;
-      if (id === "sort") latest.current.onSortMode(v as SortMode);
-      else latest.current.onUndoMode(v as UndoMode);
+      latest.current.onUndoMode(v as UndoMode);
       setPending(null);
-      setOpen(null);
-      setPulse((c) => ({ ...c, [id]: c[id] + 1 }));
-      const text =
-        id === "sort" ? `Urutan: ${SORT_LABEL[v]}` : `Batal: ${UNDO_BUBBLE[v]}`;
-      setBubble({ n: ++bubbleN.current, text });
+      setOpen(false);
+      setPulse((c) => c + 1);
+      setBubble({ n: ++bubbleN.current, text: `Batal: ${UNDO_BUBBLE[v]}` });
       if (bubbleTimer.current) window.clearTimeout(bubbleTimer.current);
       bubbleTimer.current = window.setTimeout(() => setBubble(null), 1900);
     }, reduce ? 0 : 240);
   };
 
-  const renderBtn = (id: Id) => {
-    const label = id === "sort" ? "Urutan foto" : "Mode batal";
-    const cur = id === "sort" ? SORT_LABEL[p.sortMode] : UNDO_LABEL[p.undoMode];
-    return (
-      <div className="quick-item">
-        <button
-          type="button"
-          className={`quick-btn${open === id ? " is-open" : ""}`}
-          aria-haspopup="menu"
-          aria-expanded={open === id}
-          aria-label={`${label}: ${cur}`}
-          title={`${label}: ${cur}`}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => toggle(id)}
-        >
-          {pulse[id] > 0 && <span key={`r${pulse[id]}`} className="quick-ring" aria-hidden="true" />}
-          <span
-            key={`i${pulse[id]}`}
-            className={`quick-ico${pulse[id] > 0 ? ` is-swap-${id}` : ""}`}
-          >
-            {id === "sort" ? <SortIcon /> : <UndoIcon />}
-          </span>
-        </button>
-      </div>
-    );
-  };
-
-  const options = open === "sort" ? SORT_OPTS : UNDO_OPTS;
+  const label = `Mode batal: ${UNDO_LABEL[p.undoMode]}`;
 
   return (
     <div className="quick-row" ref={rootRef}>
@@ -185,57 +129,61 @@ export default function SideQuickMenu(p: Props) {
           {bubble.text}
         </span>
       )}
-      {renderBtn("sort")}
-      {renderBtn("undo")}
-
-      <Presence show={!!open} ms={140}>
-      {open && (
-        <div
-          key={open}
-          ref={popRef}
-          className="quick-pop"
-          role="menu"
-          style={{ top: pos.top, right: pos.right }}
+      <div className="quick-item">
+        <button
+          type="button"
+          className={`quick-btn${open ? " is-open" : ""}`}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          aria-label={label}
+          title={label}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={toggle}
         >
-          <div className="quick-pop-title">
-            {open === "sort" ? "Urutan foto" : "Mode batal (⌘Z)"}
+          {pulse > 0 && <span key={`r${pulse}`} className="quick-ring" aria-hidden="true" />}
+          <span key={`i${pulse}`} className={`quick-ico${pulse > 0 ? " is-swap-undo" : ""}`}>
+            <UndoIcon />
+          </span>
+        </button>
+      </div>
+
+      <Presence show={open} ms={140}>
+        {open && (
+          <div ref={popRef} className="quick-pop" role="menu" style={{ top: pos.top, right: pos.right }}>
+            <div className="quick-pop-title">Mode batal (⌘Z)</div>
+            <div className="quick-opts">
+              {ind && (
+                <span
+                  className={`quick-ind${indAnim ? " is-anim" : ""}`}
+                  style={{ top: ind.top, height: ind.height }}
+                  aria-hidden="true"
+                />
+              )}
+              {UNDO_OPTS.map((o) => (
+                <button
+                  key={o.value}
+                  ref={(el) => {
+                    optRefs.current[o.value] = el;
+                  }}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={shown === o.value}
+                  className={`quick-opt${shown === o.value ? " is-active" : ""}`}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => choose(o.value)}
+                >
+                  <span className="quick-opt-text">
+                    <span className="quick-opt-title">{o.title}</span>
+                    <span className="quick-opt-desc">{o.desc}</span>
+                  </span>
+                  <span className="quick-opt-check" aria-hidden="true">
+                    {shown === o.value ? "✓" : ""}
+                  </span>
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="quick-opts">
-            {ind && (
-              <span
-                className={`quick-ind${indAnim ? " is-anim" : ""}`}
-                style={{ top: ind.top, height: ind.height }}
-                aria-hidden="true"
-              />
-            )}
-            {options.map((o) => (
-              <button
-                key={o.value}
-                ref={(el) => {
-                  optRefs.current[o.value] = el;
-                }}
-                type="button"
-                role="menuitemradio"
-                aria-checked={shown === o.value}
-                className={`quick-opt${shown === o.value ? " is-active" : ""}`}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => choose(o.value)}
-              >
-                <span className="quick-opt-text">
-                  <span className="quick-opt-title">{o.title}</span>
-                  <span className="quick-opt-desc">{o.desc}</span>
-                </span>
-                <span className="quick-opt-check" aria-hidden="true">
-                  {shown === o.value ? "✓" : ""}
-                </span>
-              </button>
-            ))}
-          </div>
-          {open === "sort" && (
-            <div className="quick-pop-note">Berlaku untuk foto yang belum diputuskan.</div>
-          )}
-        </div>
-      )}
+        )}
       </Presence>
     </div>
   );

@@ -51,7 +51,6 @@ import type {
   ExitDirection,
   HistoryEntry,
   UndoMode,
-  SortMode,
 } from "./lib/types";
 import {
   seededOffset,
@@ -269,32 +268,11 @@ function App() {
   });
   const undoModeRef = useRef<UndoMode>(undoMode);
   undoModeRef.current = undoMode;
-  // Urutan foto saat sortir dimulai.
-  const [sortMode, setSortModeState] = useState<SortMode>(() => {
-    try {
-      const v = localStorage.getItem("selecta.sortMode");
-      return v === "oldest" || v === "name" || v === "size" ? v : "newest";
-    } catch {
-      return "newest";
-    }
-  });
-  const sortModeRef = useRef<SortMode>(sortMode);
   // Pendar tepi layar tiap keputusan tercatat (dimatikan saat burst).
   const [edgeFlash, setEdgeFlash] = useState<{ dir: "left" | "right"; n: number } | null>(null);
   const edgeFlashN = useRef(0);
-  // Foto depan yang muncul karena urutan diganti: animasi naik dan ubah ukuran dimatikan.
-  const [reorderPath, setReorderPath] = useState<string | null>(null);
-  sortModeRef.current = sortMode;
   // Tanggal ubah per file, dipakai saat urutan diganti di tengah sortir.
   const fileMods = useRef<Map<string, number>>(new Map());
-  const setSortMode = (m: SortMode) => {
-    setSortModeState(m);
-    try {
-      localStorage.setItem("selecta.sortMode", m);
-    } catch {
-      /* abaikan */
-    }
-  };
   const setUndoMode = (m: UndoMode) => {
     setUndoModeState(m);
     try {
@@ -338,38 +316,6 @@ function App() {
   }, [fullViewPhoto]);
 
   // --- Toasts (replace inline red text with a stack that self-clears) ---
-  // Ganti urutan di tengah sortir: hanya foto yang belum diputuskan yang disusun ulang.
-  const changeSortMode = (m: SortMode) => {
-    if (m === sortModeRef.current) return;
-    setSortMode(m);
-    if (stage !== "sorting" || queue.length === 0) return;
-    const next = sortPhotos(queue, m, fileSizes.current, fileMods.current);
-    // Nomor foto mengikuti urutan baru, dilanjutkan dari foto yang sudah diputuskan.
-    const base = totalLoaded - queue.length;
-    next.forEach((p, i) => origIdx.current.set(p.path, base + i + 1));
-    holdRef.current = null;
-    batchToastKey.current = 0;
-    const front = mediaFilter === "all" ? next[0] : next.find((x) => x.kind === mediaFilter);
-    setReorderPath(front?.path ?? null);
-    // Foto depan berganti: yang lama bergeser keluar (ghost, bentuk utuh),
-    // yang baru bergeser masuk dengan bentuknya sendiri. Tanpa animasi ukuran.
-    const prevFront =
-      mediaFilter === "all" ? queue[0] : queue.find((x) => x.kind === mediaFilter);
-    if (front && prevFront && front.path !== prevFront.path) {
-      const card = cardRef.current;
-      const box = card?.parentElement;
-      if (card && box) {
-        flyGhost(card, box, {
-          dir: "nav-next",
-          ms: 300,
-          fast: false,
-          zIndex: STACK_DEPTH + 2,
-        });
-      }
-      setUndoAnim({ path: front.path, kind: "nav-next", ms: 300 });
-    }
-    setQueue(next);
-  };
 
   // --- Pilih folder sumber foto ---
 
@@ -553,7 +499,7 @@ function App() {
         ).flat();
         fileSizes.current = new Map([...fileSizes.current, ...meta.map((m) => [m.path, m.size] as [string, number])]);
         fileMods.current = new Map([...fileMods.current, ...meta.map((m) => [m.path, m.modified] as [string, number])]);
-        fresh = sortPhotos(fresh, sortModeRef.current, fileSizes.current, fileMods.current);
+        fresh = sortPhotos(fresh, "newest", fileSizes.current, fileMods.current);
       } catch (e) {
         console.warn("Gagal mengurutkan folder tambahan:", e);
       }
@@ -627,7 +573,7 @@ function App() {
           fileSizes.current = new Map(meta.map((m) => [m.path, m.size]));
           const mod = new Map(meta.map((m) => [m.path, m.modified]));
           fileMods.current = mod;
-          return sortPhotos(listed, sortModeRef.current, fileSizes.current, mod);
+          return sortPhotos(listed, "newest", fileSizes.current, mod);
         } catch (e) {
           console.warn("Gagal mengurutkan berdasarkan tanggal:", e);
           return listed;
@@ -766,11 +712,6 @@ function App() {
       ),
     [queue, mediaFilter, activeFolder, sourceFolders],
   );
-
-  useEffect(() => {
-    if (reorderPath && visibleQueue[0]?.path !== reorderPath) setReorderPath(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reorderPath, visibleQueue[0]?.path]);
 
   // Siapkan thumbnail PDF/video untuk beberapa kartu teratas lebih awal.
   useEffect(() => {
@@ -1339,8 +1280,6 @@ function App() {
         zIndex: STACK_DEPTH + 2,
       });
     }
-    // Foto yang kembali langsung tampil dengan bentuknya sendiri.
-    setReorderPath(last.photo.path);
     history.current = history.current.filter((_, i) => i !== at);
     setCanUndo(history.current.length > 0);
 
@@ -2582,7 +2521,7 @@ function App() {
               </div>
 
               <div
-                className={`preview-box${isExiting ? " is-exiting" : ""}${burst ? " is-burst" : ""}${!isExiting && undoAnim ? " undo-back-active" : ""}${reorderPath && current?.path === reorderPath ? " is-reorder" : ""}`} style={{ ["--undo-ms" as string]: undoAnim?.ms ? `${undoAnim.ms}ms` : "420ms" } as React.CSSProperties}
+                className={`preview-box${isExiting ? " is-exiting" : ""}${burst ? " is-burst" : ""}${!isExiting && undoAnim ? " undo-back-active" : ""}`} style={{ ["--undo-ms" as string]: undoAnim?.ms ? `${undoAnim.ms}ms` : "420ms" } as React.CSSProperties}
               >
                 {/* sheets waiting underneath — back to front so the top photo lands last.
                   Pakai visibleQueue supaya konsisten dengan filter jenis media aktif. */}
@@ -2700,8 +2639,6 @@ function App() {
 
         <aside className="side-panel">
           <SideQuickMenu
-            sortMode={sortMode}
-            onSortMode={changeSortMode}
             undoMode={undoMode}
             onUndoMode={setUndoMode}
           />
