@@ -44,7 +44,7 @@ export default function FrontCard(p: Props) {
   const {
     current, cardRef, exitDir, isExiting, burst, undoAnim, enterRot, pinch,
     upscale, longKind, skipResizeAnim, shapedRatio, scrolledPath, setScrolledPath,
-    setFullViewPhoto, setZoomPhoto, exitInProgress, setCurrentAspectRatio,
+    setFullViewPhoto, setCurrentAspectRatio,
     setStackAspectRatios, failedPreviews, frontFull, frontSrc, frontWaited,
     setFrontNat, setSkipResizeAnim, frameNumber, totalLoaded,
   } = p;
@@ -147,12 +147,6 @@ export default function FrontCard(p: Props) {
                             (current.kind === "pdf" || current.kind === "video")
                           ) {
                             setFullViewPhoto(current);
-                          } else if (
-                            current &&
-                            current.kind === "image" &&
-                            !exitInProgress.current
-                          ) {
-                            setZoomPhoto(current);
                           }
                         }}
                       >
