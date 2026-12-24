@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { sourceLabel } from "../../lib/paths";
 import { fmtSize, megapixels } from "../../lib/infoFormat";
@@ -11,19 +11,24 @@ type Info = {
   height: number | null;
 };
 
+// Pilihan nama lengkap bertahan saat ganti foto, ganti folder, atau panel ditutup.
+let nameOpenPref = false;
+
 export default function InfoPanel({ photo, folders = [] }: { photo: PhotoEntry; folders?: string[] }) {
   const sub = sourceLabel(photo.path, folders);
   const [info, setInfo] = useState<Info | null>(null);
   const [failed, setFailed] = useState(false);
-  const [nameOpen, setNameOpen] = useState(false);
-  const [clipped, setClipped] = useState(false);
-  const nameRef = useRef<HTMLDivElement>(null);
+  const [nameOpen, setNameOpenState] = useState(nameOpenPref);
+  const setNameOpen = (fn: (v: boolean) => boolean) => {
+    const next = fn(nameOpenPref);
+    nameOpenPref = next;
+    setNameOpenState(next);
+  };
 
   useEffect(() => {
     let cancelled = false;
     setInfo(null);
     setFailed(false);
-    setNameOpen(false);
     invoke<Info>("get_file_info", { path: photo.path })
       .then((r) => {
         if (!cancelled) setInfo(r);
@@ -36,12 +41,6 @@ export default function InfoPanel({ photo, folders = [] }: { photo: PhotoEntry; 
     };
   }, [photo.path]);
 
-
-  // Penanda hanya muncul kalau nama memang terpotong saat terlipat.
-  useEffect(() => {
-    const el = nameRef.current;
-    if (el && !nameOpen) setClipped(el.scrollWidth > el.clientWidth + 1);
-  }, [photo.name, nameOpen]);
 
   const hasDims = !!(info && info.width && info.height);
   let n = 0;
@@ -56,8 +55,7 @@ export default function InfoPanel({ photo, folders = [] }: { photo: PhotoEntry; 
     <div className="info-panel mono" role="status">
       <div className="info-head">
         <div
-          ref={nameRef}
-          className={`info-name${nameOpen ? " is-open" : ""}${clipped || nameOpen ? " is-toggle" : ""}`}
+          className={`info-name${nameOpen ? " is-open" : ""} is-toggle`}
           title={nameOpen ? "Klik untuk melipat" : "Klik untuk melihat nama lengkap"}
           role="button"
           tabIndex={0}
@@ -72,7 +70,7 @@ export default function InfoPanel({ photo, folders = [] }: { photo: PhotoEntry; 
         >
           {photo.name}
         </div>
-        {(clipped || nameOpen) && (
+        {(
           <button
             type="button"
             className="info-expand"

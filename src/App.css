@@ -6562,3 +6562,12 @@ input, textarea {
 .info-panel,
 .info-panel * { pointer-events: auto; }
 .info-panel { user-select: text; }
+
+/* Nama terbuka: tampil utuh, tanpa pemotongan */
+.info-panel .info-head .info-name.is-open {
+  max-height: none;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
