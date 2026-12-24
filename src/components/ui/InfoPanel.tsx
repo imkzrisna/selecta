@@ -15,7 +15,6 @@ export default function InfoPanel({ photo, folders = [] }: { photo: PhotoEntry; 
   const sub = sourceLabel(photo.path, folders);
   const [info, setInfo] = useState<Info | null>(null);
   const [failed, setFailed] = useState(false);
-  const [copied, setCopied] = useState(false);
   const [nameOpen, setNameOpen] = useState(false);
   const [clipped, setClipped] = useState(false);
   const nameRef = useRef<HTMLDivElement>(null);
@@ -24,7 +23,6 @@ export default function InfoPanel({ photo, folders = [] }: { photo: PhotoEntry; 
     let cancelled = false;
     setInfo(null);
     setFailed(false);
-    setCopied(false);
     setNameOpen(false);
     invoke<Info>("get_file_info", { path: photo.path })
       .then((r) => {
@@ -38,15 +36,6 @@ export default function InfoPanel({ photo, folders = [] }: { photo: PhotoEntry; 
     };
   }, [photo.path]);
 
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(photo.path);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1500);
-    } catch {
-      /* abaikan */
-    }
-  };
 
   // Penanda hanya muncul kalau nama memang terpotong saat terlipat.
   useEffect(() => {
@@ -95,9 +84,6 @@ export default function InfoPanel({ photo, folders = [] }: { photo: PhotoEntry; 
             {nameOpen ? "▴" : "▾"}
           </button>
         )}
-        <button type="button" className="info-copy" onClick={copy} title="Salin path" aria-label="Salin path">
-          {copied ? "✓" : "⧉"}
-        </button>
       </div>
       {hasDims && info && row("Resolusi", `${info.width} × ${info.height} · ${megapixels(info.width!, info.height!)}`)}
       {info && row("Ukuran", fmtSize(info.size))}
