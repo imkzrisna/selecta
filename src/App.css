@@ -6525,3 +6525,24 @@ input, textarea {
   cursor: text;
   scrollbar-width: thin;
 }
+
+/* info-name-toggle: nama terlipat satu baris, klik untuk membuka */
+.info-panel .info-head .info-name {
+  max-height: none;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  word-break: normal;
+  overflow-wrap: normal;
+  cursor: default;
+}
+.info-panel .info-head .info-name.is-toggle { cursor: pointer; }
+.info-panel .info-head .info-name.is-open {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  max-height: 6em;
+  overflow: auto;
+  text-overflow: clip;
+}
+.info-panel .info-chevron { color: var(--muted); font-size: 10px; }

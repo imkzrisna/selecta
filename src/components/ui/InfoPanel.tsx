@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { sourceLabel } from "../../lib/paths";
 import { fmtSize, megapixels } from "../../lib/infoFormat";
@@ -16,12 +16,16 @@ export default function InfoPanel({ photo, folders = [] }: { photo: PhotoEntry; 
   const [info, setInfo] = useState<Info | null>(null);
   const [failed, setFailed] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [nameOpen, setNameOpen] = useState(false);
+  const [clipped, setClipped] = useState(false);
+  const nameRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let cancelled = false;
     setInfo(null);
     setFailed(false);
     setCopied(false);
+    setNameOpen(false);
     invoke<Info>("get_file_info", { path: photo.path })
       .then((r) => {
         if (!cancelled) setInfo(r);
@@ -44,6 +48,12 @@ export default function InfoPanel({ photo, folders = [] }: { photo: PhotoEntry; 
     }
   };
 
+  // Penanda hanya muncul kalau nama memang terpotong saat terlipat.
+  useEffect(() => {
+    const el = nameRef.current;
+    if (el && !nameOpen) setClipped(el.scrollWidth > el.clientWidth + 1);
+  }, [photo.name, nameOpen]);
+
   const hasDims = !!(info && info.width && info.height);
   let n = 0;
   const row = (label: string, value: string) => (
@@ -56,7 +66,24 @@ export default function InfoPanel({ photo, folders = [] }: { photo: PhotoEntry; 
   return (
     <div className="info-panel mono" role="status">
       <div className="info-head">
-        <div className="info-name" title={photo.name}>{photo.name}</div>
+        <div
+          ref={nameRef}
+          className={`info-name${nameOpen ? " is-open" : ""}${clipped || nameOpen ? " is-toggle" : ""}`}
+          title={nameOpen ? "Klik untuk melipat" : "Klik untuk melihat nama lengkap"}
+          role="button"
+          tabIndex={0}
+          aria-expanded={nameOpen}
+          onClick={() => setNameOpen((v) => !v)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              setNameOpen((v) => !v);
+            }
+          }}
+        >
+          {photo.name}
+          {(clipped || nameOpen) && <span className="info-chevron" aria-hidden="true">{nameOpen ? " ▴" : " ▾"}</span>}
+        </div>
         <button type="button" className="info-copy" onClick={copy} title="Salin path" aria-label="Salin path">
           {copied ? "✓" : "⧉"}
         </button>
