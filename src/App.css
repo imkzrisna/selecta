@@ -6459,3 +6459,18 @@ input, textarea {
 @media (prefers-reduced-motion: reduce) {
   .info-panel, .presence.is-leaving .info-panel { animation: none; }
 }
+
+/* Ringkasan export gagal sebagian */
+.done-fail {
+  max-width: min(92vw, 460px);
+  padding: 10px 14px;
+  border: 1px solid var(--reject);
+  border-radius: 10px;
+  background: var(--reject-soft);
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: left;
+}
+.done-fail strong { display: block; color: var(--reject); margin-bottom: 4px; }
+.done-fail ul { margin: 0; padding-left: 16px; }
+.done-fail-note { display: block; margin-top: 6px; color: var(--muted); }

@@ -4,6 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { ask } from "@tauri-apps/plugin-dialog";
 import { RollDial } from "../ui/Dials";
 import { useCountUp } from "../../lib/useCountUp";
+import { failedLines, summaryLine } from "../../lib/exportSummary";
 import type { Stage } from "../../lib/types";
 
 type Props = {
@@ -11,6 +12,7 @@ type Props = {
   selectedCount: number;
   totalLoaded: number;
   outputPath: string;
+  result: { ok: number; failed: string[] } | null;
   isProcessing: boolean;
   setIsProcessing: (v: boolean) => void;
   pushToast: (m: string) => void;
@@ -31,6 +33,9 @@ export default function DoneScreen(p: Props) {
     const id = window.setTimeout(() => setArc(rate), 250);
     return () => window.clearTimeout(id);
   }, [rate]);
+
+  const summary = p.result ? summaryLine(p.result) : null;
+  const fails = p.result ? failedLines(p.result.failed) : { lines: [], more: 0 };
 
   const restore = async () => {
     const yes = await ask(
@@ -72,6 +77,18 @@ export default function DoneScreen(p: Props) {
         foto disimpan
       </p>
       <p className="done-path mono">{p.outputPath}</p>
+      {summary && (
+        <div className="done-fail" role="alert">
+          <strong>{summary}</strong>
+          <ul>
+            {fails.lines.map((l) => (
+              <li key={l}>{l}</li>
+            ))}
+          </ul>
+          {fails.more > 0 && <span>…dan {fails.more} lainnya.</span>}
+          <span className="done-fail-note">File yang gagal tetap di folder sumber.</span>
+        </div>
+      )}
       <button className="ghost-btn" disabled={p.isProcessing} onClick={restore}>
         Kembalikan ekspor
       </button>

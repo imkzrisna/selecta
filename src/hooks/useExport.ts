@@ -28,6 +28,7 @@ export function useExport() {
   const [exportMode, setExportMode] = useState<"original" | "zip">("original");
   const [exportZipName, setExportZipName] = useState("Selecta-export");
   const [exportOutput, setExportOutput] = useState("");
+  const [exportResult, setExportResult] = useState<{ ok: number; failed: string[] } | null>(null);
 
   const pickDestFolder = async (sources: string[]) => {
     const selected = await open({
@@ -105,6 +106,7 @@ export function useExport() {
       }
       if (res.ok > 0) {
         setExportOutput(res.output);
+        setExportResult({ ok: res.ok, failed: res.failed });
         invoke("clear_session", { key: POOL_KEY }).catch(() => {});
         onDone();
       }
@@ -117,6 +119,6 @@ export function useExport() {
 
   return {
     destFolder, setDestFolder, exportMode, setExportMode, exportZipName, setExportZipName,
-    exportOutput, setExportOutput, pickDestFolder, runExport,
+    exportOutput, setExportOutput, exportResult, setExportResult, pickDestFolder, runExport,
   };
 }

@@ -114,7 +114,7 @@ function App() {
   const [activeFolder, setActiveFolder] = useState<string | null>(null);
   const {
     destFolder, setDestFolder, exportMode, setExportMode, exportZipName, setExportZipName,
-    exportOutput, setExportOutput, pickDestFolder, runExport,
+    exportOutput, setExportOutput, exportResult, setExportResult, pickDestFolder, runExport,
   } = useExport();
   // Filter jenis media yang ditampilkan di stack sorting. Bisa diganti
   // kapan saja SETELAH folder dipilih (di top-bar layar sorting), bukan
@@ -2219,6 +2219,7 @@ function App() {
     setDestFolder("");
     savedTotal.current = 0;
     setExportOutput("");
+    setExportResult(null);
     setRenames({});
     setReviewIndex(0);
     setIsProcessing(false);
@@ -2497,6 +2498,7 @@ function App() {
         selectedCount={selectedCount}
         totalLoaded={totalLoaded}
         outputPath={exportOutput || destFolder}
+        result={exportResult}
         isProcessing={isProcessing}
         setIsProcessing={setIsProcessing}
         pushToast={pushToast}
