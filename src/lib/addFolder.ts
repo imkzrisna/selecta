@@ -1,8 +1,9 @@
 import { addFolders, removeFolder } from "./folders";
 
-export type AddFolderDraft = { folders: string[]; includeSub: boolean };
+// subs = folder (di dalam daftar) yang dipindai bersama subfolder-nya.
+export type AddFolderDraft = { folders: string[]; subs: string[] };
 
-export const emptyDraft = (): AddFolderDraft => ({ folders: [], includeSub: false });
+export const emptyDraft = (): AddFolderDraft => ({ folders: [], subs: [] });
 
 // Folder baru masuk daftar sementara; folder yang sudah aktif tidak ikut ditambah lagi.
 export function pickInto(draft: AddFolderDraft, picked: string[], active: string[]): AddFolderDraft {
@@ -11,9 +12,18 @@ export function pickInto(draft: AddFolderDraft, picked: string[], active: string
 }
 
 export const dropFrom = (draft: AddFolderDraft, folder: string): AddFolderDraft => ({
-  ...draft,
   folders: removeFolder(draft.folders, folder),
+  subs: removeFolder(draft.subs, folder),
 });
+
+// Nyalakan atau matikan subfolder untuk satu folder saja.
+export function toggleSub(draft: AddFolderDraft, folder: string): AddFolderDraft {
+  if (!draft.folders.includes(folder)) return draft;
+  return {
+    ...draft,
+    subs: draft.subs.includes(folder) ? removeFolder(draft.subs, folder) : [...draft.subs, folder],
+  };
+}
 
 export const canConfirm = (draft: AddFolderDraft) => draft.folders.length > 0;
 

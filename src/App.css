@@ -6571,3 +6571,6 @@ input, textarea {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+/* Subfolder per folder di pop-up */
+.add-folder-sub { margin: 6px 0 0; }

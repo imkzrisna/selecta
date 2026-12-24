@@ -15,7 +15,7 @@ import { addMode } from "./lib/addFolder";
 import { queueForFolder, folderStats, nextWithRemaining } from "./lib/activeFolder";
 import { folderProgress } from "./lib/progress";
 import FolderSwitcher from "./components/ui/FolderSwitcher";
-import { addFolders, mergePhotos, freshPhotos, resolveSubs, folderLabel } from "./lib/folders";
+import { addFolders, mergePhotos, freshPhotos, resolveSubsFor, folderLabel } from "./lib/folders";
 import { POOL_KEY } from "./lib/poolSession";
 import { owningFolder } from "./lib/paths";
 import { restoreSession } from "./lib/session";
@@ -522,11 +522,11 @@ function App() {
   }, [stage, sourceFolders, subFolders, queue, selectedPhotos, renames]);
 
   // Tambah folder di tengah sortir: foto baru masuk di depan, pilihan lama tetap.
-  const addFolderWhileSorting = async (picked: string[], sub: boolean) => {
+  const addFolderWhileSorting = async (picked: string[], subList: string[]) => {
     if (isProcessing || exitDir) return;
     const folders = picked.filter((f) => !sourceFolders.includes(f));
     if (folders.length === 0) return;
-    const subs = sub ? folders : [];
+    const subs = subList.filter((f) => folders.includes(f));
     try {
       const listed = mergePhotos(
         await Promise.all(
@@ -583,9 +583,9 @@ function App() {
     }
   };
 
-  const startSorting = async (foldersArg?: string[], subArg?: boolean) => {
+  const startSorting = async (foldersArg?: string[], subArg?: string[]) => {
     const srcFolders = foldersArg ?? sourceFolders;
-    const subOpt = subArg ?? false;
+    const subList = subArg ?? [];
     try {
       // Sesi gabungan: folder yang tersimpan ikut dibawa kalau sesi dilanjutkan.
       let saved: Record<string, unknown> | null = null;
@@ -600,7 +600,7 @@ function App() {
       const scanFolders = addFolders(srcFolders, savedFolders);
       const ss = saved?.subs;
       const savedSubs = Array.isArray(ss) ? ss.filter((x): x is string => typeof x === "string") : [];
-      const scanSubs = resolveSubs(srcFolders, subOpt, savedFolders, savedSubs);
+      const scanSubs = resolveSubsFor(srcFolders, subList, savedFolders, savedSubs);
 
       const scan = async (): Promise<PhotoEntry[]> => {
         const listed = mergePhotos(
@@ -2764,10 +2764,10 @@ function App() {
         <AddFolderDialog
           activeFolders={sourceFolders}
           onClose={() => setAddOpen(false)}
-          onConfirm={(folders, withSub) => {
+          onConfirm={(folders, subs) => {
             setAddOpen(false);
-            if (addMode(sourceFolders.length) === "first") void startSorting(folders, withSub);
-            else void addFolderWhileSorting(folders, withSub);
+            if (addMode(sourceFolders.length) === "first") void startSorting(folders, subs);
+            else void addFolderWhileSorting(folders, subs);
           }}
         />
       </Presence>

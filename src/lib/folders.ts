@@ -53,3 +53,16 @@ export function resolveSubs(
   const old = savedSubs.filter((f) => savedFolders.includes(f) && !current.includes(f));
   return addFolders(now, old);
 }
+
+// Versi per folder: chosen = folder yang dipilih sekarang dengan subfolder.
+// Folder dari sesi tersimpan memakai status tersimpan.
+export function resolveSubsFor(
+  current: string[],
+  chosen: string[],
+  savedFolders: string[],
+  savedSubs: string[],
+): string[] {
+  const now = chosen.filter((f) => current.includes(f));
+  const old = savedSubs.filter((f) => savedFolders.includes(f) && !current.includes(f));
+  return addFolders(now, old);
+}
