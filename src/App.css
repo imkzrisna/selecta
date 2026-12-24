@@ -6510,3 +6510,18 @@ input, textarea {
   width: 28px; height: 28px; margin: 0; padding: 0; flex: 0 0 28px;
   display: grid; place-items: center; font-size: 14px; border-radius: 8px;
 }
+
+/* info-name-wrap: nama file panjang melipat ke beberapa baris */
+.info-panel .info-head { align-items: flex-start; }
+.info-panel .info-head .info-name {
+  overflow: auto;
+  max-height: 4.5em;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  line-height: 1.5;
+  text-overflow: clip;
+  user-select: text;
+  cursor: text;
+  scrollbar-width: thin;
+}
