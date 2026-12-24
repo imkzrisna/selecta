@@ -7,13 +7,14 @@ type Props = {
   active: string | null;
   disabled: boolean;
   onSelect: (folder: string) => void;
+  onRemove: (folder: string) => void;
 };
 
-export default function FolderSwitcher({ stats, active, disabled, onSelect }: Props) {
+export default function FolderSwitcher({ stats, active, disabled, onSelect, onRemove }: Props) {
   return (
     <ul className="folder-switch" role="listbox" aria-label="Folder sumber">
       {stats.map((s) => (
-        <li key={s.folder}>
+        <li key={s.folder} className="folder-row">
           <button
             type="button"
             role="option"
@@ -26,6 +27,17 @@ export default function FolderSwitcher({ stats, active, disabled, onSelect }: Pr
           >
             <span className="folder-opt-name">{folderLabel(s.folder)}</span>
             <span className="folder-opt-stat mono">{statLabel(s)}</span>
+          </button>
+          <button
+            type="button"
+            className="folder-remove"
+            disabled={disabled}
+            aria-label={`Hapus ${folderLabel(s.folder)} dari sortir`}
+            title="Hapus folder dari sortir"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => onRemove(s.folder)}
+          >
+            ×
           </button>
         </li>
       ))}

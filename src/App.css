@@ -6574,3 +6574,17 @@ input, textarea {
 
 /* Subfolder per folder di pop-up */
 .add-folder-sub { margin: 6px 0 0; }
+
+/* Tombol hapus folder di kartu Sumber */
+.folder-row { display: flex; align-items: center; gap: 2px; }
+.folder-row .folder-opt { flex: 1; min-width: 0; }
+.folder-remove {
+  flex: 0 0 24px; width: 24px; height: 24px; padding: 0;
+  display: grid; place-items: center;
+  border: none; border-radius: 6px; background: transparent;
+  color: var(--muted); font-size: 16px; line-height: 1; cursor: pointer;
+  opacity: 0; transition: opacity 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+.folder-row:hover .folder-remove, .folder-remove:focus-visible { opacity: 1; }
+.folder-remove:hover:not(:disabled) { background: var(--reject-soft); color: var(--reject); }
+.folder-remove:disabled { cursor: default; }

@@ -37,3 +37,9 @@ export function nextWithRemaining(stats: FolderStat[], active: string | null): s
 }
 
 export const statLabel = (s: FolderStat) => `${s.remaining} sisa · ${s.selected} terpilih`;
+
+// Buang sisa antrean milik satu folder. Jumlah yang dibuang ikut dikembalikan.
+export function dropFolderQueue(queue: PhotoEntry[], folder: string, folders: string[]) {
+  const kept = queue.filter((p) => owningFolder(p.path, folders) !== folder);
+  return { queue: kept, removed: queue.length - kept.length };
+}

@@ -12,7 +12,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import "./App.css";
 import AddFolderDialog from "./components/ui/AddFolderDialog";
 import { addMode } from "./lib/addFolder";
-import { queueForFolder, folderStats, nextWithRemaining } from "./lib/activeFolder";
+import { queueForFolder, folderStats, nextWithRemaining, dropFolderQueue } from "./lib/activeFolder";
 import { folderProgress } from "./lib/progress";
 import FolderSwitcher from "./components/ui/FolderSwitcher";
 import { addFolders, mergePhotos, freshPhotos, resolveSubsFor, folderLabel } from "./lib/folders";
@@ -527,6 +527,25 @@ function App() {
       dismissToast("add-folder");
       pushToast(String(e), "error");
     }
+  };
+
+  // Hapus folder dari sortir: sisa antreannya dibuang, pilihan yang sudah diambil tetap ada.
+  const removeSourceFolder = async (folder: string) => {
+    if (isProcessing || exitDir) return;
+    const st = folderStats(sourceFolders, queue, selectedPhotos).find((x) => x.folder === folder);
+    const note = st && st.selected > 0 ? `\n\n${st.selected} foto yang sudah dipilih dari folder ini tetap ada di Terpilih.` : "";
+    const yes = await ask(
+      `Hapus "${folderLabel(folder)}" dari sortir? ${st?.remaining ?? 0} foto yang belum diputuskan dibuang dari antrean.${note}\n\nFile di komputer tidak dihapus.`,
+      { title: "Hapus folder dari sortir", kind: "warning", okLabel: "Hapus dari sortir", cancelLabel: "Batal" },
+    );
+    if (!yes) return;
+    const r = dropFolderQueue(queue, folder, sourceFolders);
+    const next = sourceFolders.filter((f) => f !== folder);
+    setQueue(r.queue);
+    setTotalLoaded((n) => Math.max(0, n - r.removed));
+    setSourceFolders(next);
+    setSubFolders((prev) => prev.filter((f) => f !== folder));
+    if (activeFolder === folder) setActiveFolder(next[0] ?? null);
   };
 
   const startSorting = async (foldersArg?: string[], subArg?: string[]) => {
@@ -2649,6 +2668,7 @@ function App() {
               active={activeFolder}
               disabled={isExiting || isProcessing}
               onSelect={setActiveFolder}
+              onRemove={removeSourceFolder}
             />
           </div>
 

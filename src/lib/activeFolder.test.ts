@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { folderStats, nextWithRemaining, queueForFolder, statLabel } from "./activeFolder";
+import { dropFolderQueue, folderStats, nextWithRemaining, queueForFolder, statLabel } from "./activeFolder";
 import type { PhotoEntry } from "./types";
 
 const mk = (dir: string, n: number): PhotoEntry[] =>
@@ -44,5 +44,19 @@ describe("activeFolder", () => {
 describe("statLabel", () => {
   it("menampilkan sisa dan terpilih", () => {
     expect(statLabel({ folder: "/A", remaining: 10, selected: 13 })).toBe("10 sisa · 13 terpilih");
+  });
+});
+
+describe("dropFolderQueue", () => {
+  it("hanya membuang antrean folder itu", () => {
+    const q = [...mk("/A", 3), ...mk("/B", 2)];
+    const r = dropFolderQueue(q, "/A", folders);
+    expect(r.removed).toBe(3);
+    expect(r.queue).toHaveLength(2);
+    expect(r.queue.every((p) => p.path.startsWith("/B"))).toBe(true);
+  });
+  it("folder tanpa sisa tidak mengubah apa pun", () => {
+    const q = mk("/B", 2);
+    expect(dropFolderQueue(q, "/A", folders)).toEqual({ queue: q, removed: 0 });
   });
 });
