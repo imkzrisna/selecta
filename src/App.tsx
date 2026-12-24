@@ -2310,6 +2310,10 @@ function App() {
         (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)
       )
         return;
+      {
+        const c0 = stage === "review" ? reviewPending[ridx] : visibleQueue[0];
+        console.log("[Z-debug]", { cur: !!c0, kind: c0?.kind, exitDir, zoomPhoto: !!zoomPhoto, fullViewPhoto: !!fullViewPhoto, shortcutsOpen, isProcessing, hasFull: c0 ? frontFull.current.has(c0.path) : null });
+      }
       const cur = stage === "review" ? reviewPending[ridx] : visibleQueue[0];
       if (
         !cur ||
