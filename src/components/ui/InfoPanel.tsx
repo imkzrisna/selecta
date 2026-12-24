@@ -82,8 +82,19 @@ export default function InfoPanel({ photo, folders = [] }: { photo: PhotoEntry; 
           }}
         >
           {photo.name}
-          {(clipped || nameOpen) && <span className="info-chevron" aria-hidden="true">{nameOpen ? " ▴" : " ▾"}</span>}
         </div>
+        {(clipped || nameOpen) && (
+          <button
+            type="button"
+            className="info-expand"
+            aria-expanded={nameOpen}
+            aria-label={nameOpen ? "Lipat nama file" : "Lihat nama lengkap"}
+            title={nameOpen ? "Lipat nama" : "Lihat nama lengkap"}
+            onClick={() => setNameOpen((v) => !v)}
+          >
+            {nameOpen ? "▴" : "▾"}
+          </button>
+        )}
         <button type="button" className="info-copy" onClick={copy} title="Salin path" aria-label="Salin path">
           {copied ? "✓" : "⧉"}
         </button>
