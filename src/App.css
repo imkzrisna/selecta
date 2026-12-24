@@ -6501,3 +6501,12 @@ input, textarea {
 @media (prefers-reduced-motion: reduce) {
   .info-panel .info-row:not(.info-name) { animation: none; }
 }
+
+/* Panel info ringkas */
+.info-panel { bottom: 120px; max-height: none; overflow: visible; }
+.info-panel .info-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.info-panel .info-head .info-name { flex: 1; min-width: 0; margin: 0; }
+.info-panel .info-copy {
+  width: 28px; height: 28px; margin: 0; padding: 0; flex: 0 0 28px;
+  display: grid; place-items: center; font-size: 14px; border-radius: 8px;
+}
