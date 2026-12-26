@@ -2007,10 +2007,25 @@ function App() {
               // Bingkai mengikuti rasio foto ini sendiri.
               const r = stackAspectRatios[ph.path];
               const inner = g.querySelector<HTMLElement>(".preview-photo-inner");
-              if (inner && r) {
-                inner.style.aspectRatio = `${shapeRatio(r)}`;
-                inner.style.width = "";
-                inner.style.height = "";
+              if (inner) {
+                inner.style.animation = "none";
+                inner.style.transition = "none";
+                if (r) {
+                  // Ukuran piksel pasti, supaya gambar (100% dari bingkai) tidak menyusut jadi nol.
+                  const sr = shapeRatio(r);
+                  const w = Math.min(card.clientWidth, card.clientHeight * sr);
+                  inner.classList.remove("is-upscaled", "is-pixel");
+                  inner.style.aspectRatio = "auto";
+                  inner.style.maxWidth = "none";
+                  inner.style.maxHeight = "none";
+                  inner.style.width = `${Math.round(w)}px`;
+                  inner.style.height = `${Math.round(w / sr)}px`;
+                  g.querySelectorAll<HTMLElement>(".preview-img").forEach((im) => {
+                    im.style.width = "100%";
+                    im.style.height = "100%";
+                    im.style.objectFit = "contain";
+                  });
+                }
               }
               const url = frontFull.current.get(ph.path) ?? previewCache.current.get(ph.path);
               const imgs = Array.from(g.querySelectorAll("img"));
@@ -2032,6 +2047,11 @@ function App() {
         }
         ghosts.forEach((g, i) => {
           g.style.zIndex = String(STACK_DEPTH + 2 + (ghosts.length - i));
+          // Bayangan hanya di kartu paling atas, supaya tidak menumpuk jadi abu-abu gelap.
+          if (i > 0) {
+            const shell = g.querySelector<HTMLElement>(".preview-photo-inner");
+            if (shell) shell.style.boxShadow = "none";
+          }
           box.appendChild(g);
           const anim = g.animate(
             [
