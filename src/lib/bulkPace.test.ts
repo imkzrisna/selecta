@@ -5,11 +5,11 @@ describe("bulkGap", () => {
   it("sedikit foto memakai jeda penuh", () => {
     expect(bulkGap(1)).toBe(BULK_MAX_MS);
     expect(bulkGap(3)).toBe(BULK_MAX_MS);
-    expect(bulkGap(10)).toBe(340);
+    expect(bulkGap(10)).toBe(240);
   });
   it("banyak foto makin cepat", () => {
-    expect(bulkGap(20)).toBe(200);
-    expect(bulkGap(50)).toBe(80);
+    expect(bulkGap(20)).toBe(125);
+    expect(bulkGap(50)).toBe(55);
   });
   it("tidak pernah di bawah batas minimum", () => {
     expect(bulkGap(500)).toBe(BULK_MIN_MS);
