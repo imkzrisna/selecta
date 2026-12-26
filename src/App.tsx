@@ -1962,39 +1962,21 @@ function App() {
       if (act === "accept-all") {
         if (bulkBusy.current) return;
         bulkBusy.current = true;
-        const commit = () => {
-          list.forEach((c) => pushReviewHist({ type: "accept", path: c.path }));
-          setApproved((prev) => [...prev, ...list.map((c) => c.path)]);
-          pushToast(`${list.length} foto di-ACC.`, "success", "bulk-review", 2000);
-          bulkBusy.current = false;
+        // Tiru tekan ↑ berulang: tiap foto terangkat, foto berikutnya naik jadi kartu depan.
+        const total = list.length;
+        let done = 0;
+        const step = () => {
+          if (done >= total) {
+            bulkBusy.current = false;
+            pushToast(`${total} foto di-ACC.`, "success", "bulk-review", 2000);
+            return;
+          }
+          done++;
+          window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+          window.setTimeout(step, calm ? 0 : 340);
         };
-        const card = reviewCardEl;
-        const box = card?.parentElement;
         const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        if (!card || !box || calm) {
-          commit();
-          return;
-        }
-        // Tiap foto terbang ke atas sendiri-sendiri, berurutan seperti menekan ↑ berulang.
-        const order = [...list.slice(ridx), ...list.slice(0, ridx)];
-        const GAP = Math.max(50, Math.min(110, Math.round(900 / order.length)));
-        const FLY = 420;
-        card.style.visibility = "hidden";
-        order.forEach((ph, i) => {
-          window.setTimeout(() => {
-            flyGhost(card, box, { dir: "up", ms: FLY, fast: false, zIndex: STACK_DEPTH + 2 + i });
-            const ghosts = box.querySelectorAll<HTMLElement>(":scope > .is-ghost");
-            const g = ghosts[ghosts.length - 1];
-            if (!g) return;
-            g.style.visibility = "visible";
-            const url = frontFull.current.get(ph.path) ?? previewCache.current.get(ph.path);
-            if (url) g.querySelectorAll("img").forEach((im) => { (im as HTMLImageElement).src = url; });
-          }, i * GAP);
-        });
-        window.setTimeout(() => {
-          card.style.visibility = "";
-          commit();
-        }, (order.length - 1) * GAP + FLY * 0.6);
+        step();
         return;
       }
       const yes = await ask(
