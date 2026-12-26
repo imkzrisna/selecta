@@ -1983,6 +1983,10 @@ function App() {
         const FLY = 380;
         const order = [...list.slice(ridx), ...list.slice(0, ridx)].slice(0, FLY_MAX_CARDS);
         const gap = flyGap(order.length);
+        const sweepGhosts = () =>
+          box.querySelectorAll(":scope > .is-ghost").forEach((el) => el.remove());
+        sweepGhosts();
+        const ghosts: HTMLElement[] = [];
         order.forEach((ph, i) => {
           const g = card.cloneNode(true) as HTMLDivElement;
           g.className = "preview-card exit-up is-ghost";
@@ -1996,6 +2000,10 @@ function App() {
           const url = frontFull.current.get(ph.path) ?? previewCache.current.get(ph.path);
           if (url) g.querySelectorAll("img").forEach((im) => { (im as HTMLImageElement).src = url; });
           box.appendChild(g);
+          g.addEventListener("animationend", (ev) => {
+            if (ev.target === g) g.remove();
+          });
+          ghosts.push(g);
           window.setTimeout(() => g.remove(), i * gap + FLY + 200);
         });
         card.style.visibility = "hidden";
@@ -2003,6 +2011,12 @@ function App() {
           card.style.visibility = "";
           finish();
         }, (order.length - 1) * gap + FLY * 0.7);
+        // Sapu akhir: apa pun yang masih tertinggal dihapus paksa.
+        window.setTimeout(() => {
+          ghosts.forEach((g) => g.remove());
+          sweepGhosts();
+          card.style.visibility = "";
+        }, (order.length - 1) * gap + FLY + 400);
         return;
       }
       const yes = await ask(
