@@ -1945,6 +1945,7 @@ function App() {
     handleRemoveSelected(c);
   }, [reviewPending, reviewAll, ridx, handleRemoveSelected]);
 
+  const bulkBusy = useRef(false);
   // Pintasan massal: Shift+Atas = ACC semua, Shift+Bawah = keluarkan semua yang belum di-ACC.
   useEffect(() => {
     if (stage !== "review") return;
@@ -1959,9 +1960,27 @@ function App() {
       const list = reviewPending;
       if (list.length === 0) return;
       if (act === "accept-all") {
-        list.forEach((c) => pushReviewHist({ type: "accept", path: c.path }));
-        setApproved((prev) => [...prev, ...list.map((c) => c.path)]);
-        pushToast(`${list.length} foto di-ACC.`, "success", "bulk-review", 2000);
+        if (bulkBusy.current) return;
+        bulkBusy.current = true;
+        const commit = () => {
+          list.forEach((c) => pushReviewHist({ type: "accept", path: c.path }));
+          setApproved((prev) => [...prev, ...list.map((c) => c.path)]);
+          pushToast(`${list.length} foto di-ACC.`, "success", "bulk-review", 2000);
+          bulkBusy.current = false;
+        };
+        const card = reviewCardEl;
+        const box = card?.parentElement;
+        const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (!card || !box || calm) {
+          commit();
+          return;
+        }
+        // Beberapa kartu terbang ke atas bergantian, lalu status diterapkan.
+        const n = Math.min(list.length, 6);
+        for (let i = 0; i < n; i++) {
+          window.setTimeout(() => flyGhost(card, box, { dir: "up", ms: 420, fast: false, zIndex: STACK_DEPTH + 2 }), i * 80);
+        }
+        window.setTimeout(commit, n * 80 + 260);
         return;
       }
       const yes = await ask(
@@ -1980,7 +1999,7 @@ function App() {
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [stage, reviewPending, reviewAll, isProcessing, shortcutsOpen, zoomPhoto, fullViewPhoto, handleRemoveSelected, pushToast]);
+  }, [stage, reviewPending, reviewAll, reviewCardEl, isProcessing, shortcutsOpen, zoomPhoto, fullViewPhoto, handleRemoveSelected, pushToast]);
 
   const reviewUndo = useCallback(() => {
     const last = reviewHist.current[reviewHist.current.length - 1];
