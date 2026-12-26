@@ -1947,6 +1947,8 @@ function App() {
   }, [reviewPending, reviewAll, ridx, handleRemoveSelected]);
 
   const bulkBusy = useRef(false);
+  const pendingLeft = useRef(0);
+  pendingLeft.current = reviewPending.length;
   // Pintasan massal: Shift+Atas = ACC semua, Shift+Bawah = keluarkan semua yang belum di-ACC.
   useEffect(() => {
     if (stage !== "review") return;
@@ -1963,21 +1965,30 @@ function App() {
       if (act === "accept-all") {
         if (bulkBusy.current) return;
         bulkBusy.current = true;
-        // Tiru tekan ↑ berulang: tiap foto terangkat, foto berikutnya naik jadi kartu depan.
+        // Tiru tekan ↑ berulang, tapi periksa hasilnya: ulangi kalau tekanan ditolak gerbang animasi.
         const total = list.length;
-        let done = 0;
+        const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const gap = bulkGap(total);
+        let stuck = 0;
+        let lastLeft = pendingLeft.current;
         const step = () => {
-          if (done >= total) {
+          const left = pendingLeft.current;
+          if (left <= 0) {
             bulkBusy.current = false;
             pushToast(`${total} foto di-ACC.`, "success", "bulk-review", 2000);
             return;
           }
-          done++;
+          if (left === lastLeft) stuck++;
+          else stuck = 0;
+          lastLeft = left;
+          if (stuck > 40) {
+            bulkBusy.current = false;
+            pushToast(`${total - left} dari ${total} foto di-ACC. Tekan Shift+↑ lagi untuk sisanya.`, "info", "bulk-review", 3000);
+            return;
+          }
           window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
-          window.setTimeout(step, calm ? 0 : gap);
+          window.setTimeout(step, calm ? 30 : gap);
         };
-        const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        const gap = bulkGap(total);
         step();
         return;
       }
