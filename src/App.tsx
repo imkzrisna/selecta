@@ -13,6 +13,7 @@ import "./App.css";
 import AddFolderDialog from "./components/ui/AddFolderDialog";
 import { addMode } from "./lib/addFolder";
 import { bulkAction } from "./lib/reviewBulk";
+import { needsWarm, runPool } from "./lib/warmup";
 import { flyGap, FLY_MAX_CARDS } from "./lib/bulkPace";
 import { queueForFolder, folderStats, nextWithRemaining, dropFolderQueue } from "./lib/activeFolder";
 import { folderProgress } from "./lib/progress";
@@ -1792,12 +1793,46 @@ function App() {
     fullViewPhoto,
   ]);
 
-  const finishSorting = () => {
-    if (selectedPhotos.length > 0) {
+  const finishing = useRef(false);
+  const finishSorting = async () => {
+    if (finishing.current) return;
+    if (selectedPhotos.length === 0) {
+      setStage("done");
+      return;
+    }
+    finishing.current = true;
+    setIsProcessing(true);
+    try {
+      // Siapkan pratinjau semua foto terpilih sebelum masuk Review.
+      const todo = needsWarm(selectedPhotos, (p) => previewCache.current.has(p));
+      if (todo.length > 0) {
+        const note = (done: number) =>
+          pushToast(`${done} / ${todo.length} foto`, "wait", "review-prep", 60000, {
+            title: "Menyiapkan review",
+            progress: done / todo.length,
+          });
+        note(0);
+        const warm = runPool(
+          todo,
+          4,
+          async (ph) => {
+            const f = await invoke<string>("get_preview", { path: ph.path });
+            const url = convertFileSrc(f);
+            const img = new Image();
+            img.src = url;
+            await img.decode().catch(() => {});
+            cacheSet(previewCache.current, ph.path, url, 600);
+          },
+          note,
+        );
+        await Promise.race([warm, new Promise((r) => window.setTimeout(r, 20000))]);
+        dismissToast("review-prep");
+      }
       setReviewIndex(0);
       setStage("review");
-    } else {
-      setStage("done");
+    } finally {
+      finishing.current = false;
+      setIsProcessing(false);
     }
   };
 
