@@ -13,7 +13,7 @@ import "./App.css";
 import AddFolderDialog from "./components/ui/AddFolderDialog";
 import { addMode } from "./lib/addFolder";
 import { bulkAction } from "./lib/reviewBulk";
-import { bulkGap } from "./lib/bulkPace";
+import { flyGap, FLY_MAX_CARDS } from "./lib/bulkPace";
 import { queueForFolder, folderStats, nextWithRemaining, dropFolderQueue } from "./lib/activeFolder";
 import { folderProgress } from "./lib/progress";
 import FolderSwitcher from "./components/ui/FolderSwitcher";
@@ -1954,7 +1954,7 @@ function App() {
     if (stage !== "review") return;
     const onKey = async (e: KeyboardEvent) => {
       const act = bulkAction(e);
-      if (!act) return;
+      if (!act || act === "undo-all") return;
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
       e.preventDefault();
@@ -1965,31 +1965,44 @@ function App() {
       if (act === "accept-all") {
         if (bulkBusy.current) return;
         bulkBusy.current = true;
-        // Tiru tekan ↑ berulang, tapi periksa hasilnya: ulangi kalau tekanan ditolak gerbang animasi.
+        // Semua kartu terbang serentak dengan jeda kecil (saling tumpang tindih), status diterapkan sekali.
         const total = list.length;
         const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        const gap = bulkGap(total);
-        let stuck = 0;
-        let lastLeft = pendingLeft.current;
-        const step = () => {
-          const left = pendingLeft.current;
-          if (left <= 0) {
-            bulkBusy.current = false;
-            pushToast(`${total} foto di-ACC.`, "success", "bulk-review", 2000);
-            return;
-          }
-          if (left === lastLeft) stuck++;
-          else stuck = 0;
-          lastLeft = left;
-          if (stuck > 40) {
-            bulkBusy.current = false;
-            pushToast(`${total - left} dari ${total} foto di-ACC. Tekan Shift+↑ lagi untuk sisanya.`, "info", "bulk-review", 3000);
-            return;
-          }
-          window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
-          window.setTimeout(step, calm ? 30 : gap);
+        const finish = () => {
+          list.forEach((c) => pushReviewHist({ type: "accept", path: c.path }));
+          setApproved((prev) => [...prev, ...list.map((c) => c.path)]);
+          pushToast(`${total} foto di-ACC.`, "success", "bulk-review", 2000);
+          bulkBusy.current = false;
         };
-        step();
+        const card = reviewCardEl;
+        const box = card?.parentElement;
+        if (!card || !box || calm) {
+          finish();
+          return;
+        }
+        const FLY = 380;
+        const order = [...list.slice(ridx), ...list.slice(0, ridx)].slice(0, FLY_MAX_CARDS);
+        const gap = flyGap(order.length);
+        order.forEach((ph, i) => {
+          const g = card.cloneNode(true) as HTMLDivElement;
+          g.className = "preview-card exit-up is-ghost";
+          g.style.pointerEvents = "none";
+          g.style.transform = "";
+          g.style.zIndex = String(STACK_DEPTH + 2 + (order.length - i));
+          g.style.animationDuration = `${FLY}ms`;
+          g.style.animationDelay = `${i * gap}ms`;
+          g.style.animationFillMode = "both";
+          g.querySelectorAll(".is-fade-in").forEach((el) => el.classList.remove("is-fade-in"));
+          const url = frontFull.current.get(ph.path) ?? previewCache.current.get(ph.path);
+          if (url) g.querySelectorAll("img").forEach((im) => { (im as HTMLImageElement).src = url; });
+          box.appendChild(g);
+          window.setTimeout(() => g.remove(), i * gap + FLY + 200);
+        });
+        card.style.visibility = "hidden";
+        window.setTimeout(() => {
+          card.style.visibility = "";
+          finish();
+        }, (order.length - 1) * gap + FLY * 0.7);
         return;
       }
       const yes = await ask(
@@ -2031,6 +2044,28 @@ function App() {
       recordHistory({ type: "select", photo: ph });
     }
   }, [isProcessing, recordHistory]);
+
+  // Shift+Cmd/Ctrl+Z: batalkan seluruh riwayat Review sekaligus.
+  useEffect(() => {
+    if (stage !== "review") return;
+    const onKey = (e: KeyboardEvent) => {
+      if (bulkAction(e) !== "undo-all") return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (e.repeat || isProcessing || bulkBusy.current) return;
+      const n = reviewHist.current.length;
+      if (n === 0) {
+        pushToast("Tidak ada yang dibatalkan.", "info", "bulk-review", 1500);
+        return;
+      }
+      for (let i = 0; i < n; i++) reviewUndo();
+      pushToast(`${n} langkah dibatalkan.`, "info", "bulk-review", 2000);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [stage, isProcessing, reviewUndo, pushToast]);
 
   // ---- Animasi review: mekanisme ghost yang sama dengan sorting utama ----
   const zoomPhotoRef = useRef(zoomPhoto);

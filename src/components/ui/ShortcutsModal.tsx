@@ -104,6 +104,9 @@ export default function ShortcutsModal({ onClose }: { onClose: () => void }) {
                   <kbd>Shift</kbd>+<kbd>↓</kbd> <span>Keluarkan semua yang belum di-ACC</span>
                 </div>
                 <div className="shortcuts-row">
+                  <kbd>Shift</kbd>+<kbd>⌘/Ctrl</kbd>+<kbd>Z</kbd> <span>Batalkan semua langkah Review</span>
+                </div>
+                <div className="shortcuts-row">
                   <kbd>⌘/Ctrl</kbd>+<kbd>Z</kbd> <span>Kembalikan ACC / pengeluaran terakhir</span>
                 </div>
                 <div className="shortcuts-row">

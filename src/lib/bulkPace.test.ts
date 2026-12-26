@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BULK_MAX_MS, BULK_MIN_MS, bulkGap } from "./bulkPace";
+import { BULK_MAX_MS, BULK_MIN_MS, bulkGap, flyGap } from "./bulkPace";
 
 describe("bulkGap", () => {
   it("sedikit foto memakai jeda penuh", () => {
@@ -21,5 +21,17 @@ describe("bulkGap", () => {
       expect(g).toBeLessThanOrEqual(prev);
       prev = g;
     }
+  });
+});
+
+describe("flyGap", () => {
+  it("sedikit foto: jeda lebih lebar, banyak foto: rapat", () => {
+    expect(flyGap(3)).toBe(45);
+    expect(flyGap(20)).toBe(30);
+    expect(flyGap(40)).toBe(15);
+  });
+  it("tidak turun di bawah 8 ms dan dibatasi 40 kartu", () => {
+    expect(flyGap(1000)).toBe(15);
+    expect(flyGap(0)).toBe(45);
   });
 });

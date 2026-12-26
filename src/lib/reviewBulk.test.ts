@@ -22,3 +22,13 @@ describe("bulkAction", () => {
     expect(k("ArrowLeft", { shiftKey: true })).toBeNull();
   });
 });
+
+describe("undo-all", () => {
+  it("Shift+Cmd+Z atau Shift+Ctrl+Z = batalkan semua", () => {
+    expect(k("z", { shiftKey: true, metaKey: true })).toBe("undo-all");
+    expect(k("Z", { shiftKey: true, ctrlKey: true })).toBe("undo-all");
+  });
+  it("Cmd+Z biasa bukan aksi massal", () => {
+    expect(k("z", { metaKey: true })).toBeNull();
+  });
+});
