@@ -98,6 +98,12 @@ export default function ShortcutsModal({ onClose }: { onClose: () => void }) {
                   <kbd>↓</kbd> <span>Keluarkan dari terpilih</span>
                 </div>
                 <div className="shortcuts-row">
+                  <kbd>Shift</kbd>+<kbd>↑</kbd> <span>ACC semua foto yang belum di-ACC</span>
+                </div>
+                <div className="shortcuts-row">
+                  <kbd>Shift</kbd>+<kbd>↓</kbd> <span>Keluarkan semua yang belum di-ACC</span>
+                </div>
+                <div className="shortcuts-row">
                   <kbd>⌘/Ctrl</kbd>+<kbd>Z</kbd> <span>Kembalikan ACC / pengeluaran terakhir</span>
                 </div>
                 <div className="shortcuts-row">

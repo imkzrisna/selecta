@@ -12,6 +12,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import "./App.css";
 import AddFolderDialog from "./components/ui/AddFolderDialog";
 import { addMode } from "./lib/addFolder";
+import { bulkAction } from "./lib/reviewBulk";
 import { queueForFolder, folderStats, nextWithRemaining, dropFolderQueue } from "./lib/activeFolder";
 import { folderProgress } from "./lib/progress";
 import FolderSwitcher from "./components/ui/FolderSwitcher";
@@ -1943,6 +1944,43 @@ function App() {
     setApproved((prev) => prev.filter((x) => x !== c.path));
     handleRemoveSelected(c);
   }, [reviewPending, reviewAll, ridx, handleRemoveSelected]);
+
+  // Pintasan massal: Shift+Atas = ACC semua, Shift+Bawah = keluarkan semua yang belum di-ACC.
+  useEffect(() => {
+    if (stage !== "review") return;
+    const onKey = async (e: KeyboardEvent) => {
+      const act = bulkAction(e);
+      if (!act) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (e.repeat || isProcessing || shortcutsOpen || zoomPhoto || fullViewPhoto) return;
+      const list = reviewPending;
+      if (list.length === 0) return;
+      if (act === "accept-all") {
+        list.forEach((c) => pushReviewHist({ type: "accept", path: c.path }));
+        setApproved((prev) => [...prev, ...list.map((c) => c.path)]);
+        pushToast(`${list.length} foto di-ACC.`, "success", "bulk-review", 2000);
+        return;
+      }
+      const yes = await ask(
+        `Keluarkan ${list.length} foto yang belum di-ACC dari Terpilih? File di komputer tidak dihapus. Bisa dibatalkan dengan ⌘Z.`,
+        { title: "Keluarkan semua", kind: "warning", okLabel: "Keluarkan", cancelLabel: "Batal" },
+      );
+      if (!yes) return;
+      const order = reviewAll.map((p) => p.path);
+      list.forEach((c) => {
+        pushReviewHist({ type: "eject", photo: c, prevOrder: order });
+        handleRemoveSelected(c);
+      });
+      const gone = new Set(list.map((c) => c.path));
+      setApproved((prev) => prev.filter((x) => !gone.has(x)));
+      pushToast(`${list.length} foto dikeluarkan.`, "info", "bulk-review", 2000);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [stage, reviewPending, reviewAll, isProcessing, shortcutsOpen, zoomPhoto, fullViewPhoto, handleRemoveSelected, pushToast]);
 
   const reviewUndo = useCallback(() => {
     const last = reviewHist.current[reviewHist.current.length - 1];
