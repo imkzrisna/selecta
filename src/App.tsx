@@ -1975,12 +1975,26 @@ function App() {
           commit();
           return;
         }
-        // Beberapa kartu terbang ke atas bergantian, lalu status diterapkan.
-        const n = Math.min(list.length, 6);
-        for (let i = 0; i < n; i++) {
-          window.setTimeout(() => flyGhost(card, box, { dir: "up", ms: 420, fast: false, zIndex: STACK_DEPTH + 2 }), i * 80);
-        }
-        window.setTimeout(commit, n * 80 + 260);
+        // Tiap foto terbang ke atas sendiri-sendiri, berurutan seperti menekan ↑ berulang.
+        const order = [...list.slice(ridx), ...list.slice(0, ridx)];
+        const GAP = Math.max(50, Math.min(110, Math.round(900 / order.length)));
+        const FLY = 420;
+        card.style.visibility = "hidden";
+        order.forEach((ph, i) => {
+          window.setTimeout(() => {
+            flyGhost(card, box, { dir: "up", ms: FLY, fast: false, zIndex: STACK_DEPTH + 2 + i });
+            const ghosts = box.querySelectorAll<HTMLElement>(":scope > .is-ghost");
+            const g = ghosts[ghosts.length - 1];
+            if (!g) return;
+            g.style.visibility = "visible";
+            const url = frontFull.current.get(ph.path) ?? previewCache.current.get(ph.path);
+            if (url) g.querySelectorAll("img").forEach((im) => { (im as HTMLImageElement).src = url; });
+          }, i * GAP);
+        });
+        window.setTimeout(() => {
+          card.style.visibility = "";
+          commit();
+        }, (order.length - 1) * GAP + FLY * 0.6);
         return;
       }
       const yes = await ask(
