@@ -1965,7 +1965,7 @@ function App() {
       if (act === "accept-all") {
         if (bulkBusy.current) return;
         bulkBusy.current = true;
-        // Semua kartu terbang serentak dengan jeda kecil (saling tumpang tindih), status diterapkan sekali.
+        // Semua kartu terbang serentak. Animasi memakai Web Animations API (tidak bergantung CSS).
         const total = list.length;
         const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
         const finish = () => {
@@ -1974,7 +1974,15 @@ function App() {
           pushToast(`${total} foto di-ACC.`, "success", "bulk-review", 2000);
           bulkBusy.current = false;
         };
-        const card = reviewCardEl;
+        // Pengaman: kunci selalu dilepas walau ada yang gagal di tengah jalan.
+        window.setTimeout(() => {
+          bulkBusy.current = false;
+        }, 3500);
+        // Kartu depan bisa basi tepat setelah ACC/undo: cari ulang dari layar.
+        const card =
+          reviewCardEl && reviewCardEl.isConnected
+            ? reviewCardEl
+            : document.querySelector<HTMLElement>(".review-box .preview-card:not(.is-ghost)");
         const box = card?.parentElement;
         if (!card || !box || calm) {
           finish();
@@ -1983,40 +1991,70 @@ function App() {
         const FLY = 380;
         const order = [...list.slice(ridx), ...list.slice(0, ridx)].slice(0, FLY_MAX_CARDS);
         const gap = flyGap(order.length);
-        const sweepGhosts = () =>
-          box.querySelectorAll(":scope > .is-ghost").forEach((el) => el.remove());
-        sweepGhosts();
-        const ghosts: HTMLElement[] = [];
-        order.forEach((ph, i) => {
-          const g = card.cloneNode(true) as HTMLDivElement;
-          g.className = "preview-card exit-up is-ghost";
-          g.style.pointerEvents = "none";
-          g.style.transform = "";
-          g.style.zIndex = String(STACK_DEPTH + 2 + (order.length - i));
-          g.style.animationDuration = `${FLY}ms`;
-          g.style.animationDelay = `${i * gap}ms`;
-          g.style.animationFillMode = "both";
-          g.querySelectorAll(".is-fade-in").forEach((el) => el.classList.remove("is-fade-in"));
-          const url = frontFull.current.get(ph.path) ?? previewCache.current.get(ph.path);
-          if (url) g.querySelectorAll("img").forEach((im) => { (im as HTMLImageElement).src = url; });
+        const sweep = () => box.querySelectorAll(":scope > .is-ghost").forEach((el) => el.remove());
+        sweep();
+        let ghosts: HTMLElement[] = [];
+        try {
+          ghosts = await Promise.all(
+            order.map(async (ph) => {
+              const g = card.cloneNode(true) as HTMLDivElement;
+              g.className = "preview-card is-ghost";
+              g.style.animation = "none";
+              g.style.pointerEvents = "none";
+              g.style.transform = "none";
+              g.style.visibility = "visible";
+              g.querySelectorAll(".is-fade-in").forEach((el) => el.classList.remove("is-fade-in"));
+              // Bingkai mengikuti rasio foto ini sendiri.
+              const r = stackAspectRatios[ph.path];
+              const inner = g.querySelector<HTMLElement>(".preview-photo-inner");
+              if (inner && r) {
+                inner.style.aspectRatio = `${shapeRatio(r)}`;
+                inner.style.width = "";
+                inner.style.height = "";
+              }
+              const url = frontFull.current.get(ph.path) ?? previewCache.current.get(ph.path);
+              const imgs = Array.from(g.querySelectorAll("img"));
+              if (url) imgs.forEach((im) => { im.src = url; });
+              // Tunggu gambar siap (maksimal 400 ms) supaya tidak berkedip.
+              await Promise.race([
+                Promise.all(imgs.map((im) => im.decode().catch(() => undefined))),
+                new Promise((res) => window.setTimeout(res, 400)),
+              ]);
+              return g;
+            }),
+          );
+        } catch {
+          ghosts = [];
+        }
+        if (ghosts.length === 0) {
+          finish();
+          return;
+        }
+        ghosts.forEach((g, i) => {
+          g.style.zIndex = String(STACK_DEPTH + 2 + (ghosts.length - i));
           box.appendChild(g);
-          g.addEventListener("animationend", (ev) => {
-            if (ev.target === g) g.remove();
-          });
-          ghosts.push(g);
-          window.setTimeout(() => g.remove(), i * gap + FLY + 200);
+          const anim = g.animate(
+            [
+              { transform: "translate3d(0, 0, 0) rotate(0deg) scale(1)", opacity: 1 },
+              { transform: "translate3d(0, -75%, 0) rotate(-2deg) scale(0.96)", opacity: 0 },
+            ],
+            { duration: FLY, delay: i * gap, easing: "cubic-bezier(0.4, 0, 0.2, 1)", fill: "both" },
+          );
+          const drop = () => g.remove();
+          anim.onfinish = drop;
+          anim.oncancel = drop;
         });
         card.style.visibility = "hidden";
         window.setTimeout(() => {
           card.style.visibility = "";
           finish();
-        }, (order.length - 1) * gap + FLY * 0.7);
+        }, (ghosts.length - 1) * gap + FLY * 0.7);
         // Sapu akhir: apa pun yang masih tertinggal dihapus paksa.
         window.setTimeout(() => {
           ghosts.forEach((g) => g.remove());
-          sweepGhosts();
+          sweep();
           card.style.visibility = "";
-        }, (order.length - 1) * gap + FLY + 400);
+        }, (ghosts.length - 1) * gap + FLY + 400);
         return;
       }
       const yes = await ask(
@@ -2035,7 +2073,7 @@ function App() {
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [stage, reviewPending, reviewAll, reviewCardEl, isProcessing, shortcutsOpen, zoomPhoto, fullViewPhoto, handleRemoveSelected, pushToast]);
+  }, [stage, reviewPending, reviewAll, reviewCardEl, stackAspectRatios, isProcessing, shortcutsOpen, zoomPhoto, fullViewPhoto, handleRemoveSelected, pushToast]);
 
   const reviewUndo = useCallback(() => {
     const last = reviewHist.current[reviewHist.current.length - 1];
