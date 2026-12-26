@@ -13,6 +13,7 @@ import "./App.css";
 import AddFolderDialog from "./components/ui/AddFolderDialog";
 import { addMode } from "./lib/addFolder";
 import { bulkAction } from "./lib/reviewBulk";
+import { bulkGap } from "./lib/bulkPace";
 import { queueForFolder, folderStats, nextWithRemaining, dropFolderQueue } from "./lib/activeFolder";
 import { folderProgress } from "./lib/progress";
 import FolderSwitcher from "./components/ui/FolderSwitcher";
@@ -1973,9 +1974,10 @@ function App() {
           }
           done++;
           window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
-          window.setTimeout(step, calm ? 0 : 340);
+          window.setTimeout(step, calm ? 0 : gap);
         };
         const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const gap = bulkGap(total);
         step();
         return;
       }
