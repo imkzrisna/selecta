@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { needsWarm, runPool } from "./warmup";
+import { needsWarm, reviewWarmPlan, runPool } from "./warmup";
 import type { PhotoEntry } from "./types";
 
 const ph = (n: string, kind: PhotoEntry["kind"] = "image"): PhotoEntry => ({ path: "/f/" + n, name: n, kind });
@@ -38,5 +38,22 @@ describe("runPool", () => {
   });
   it("daftar kosong langsung selesai", async () => {
     await runPool([], 4, async () => { throw new Error("tidak boleh"); });
+  });
+});
+
+describe("reviewWarmPlan", () => {
+  const list = [ph("a.jpg"), ph("b.jpg"), ph("v.mp4", "video"), ph("c.jpg"), ph("d.jpg")];
+  it("urutan mengikuti Review: terakhir dipilih lebih dulu, video dilewati", () => {
+    const r = reviewWarmPlan(list, () => false, 2);
+    expect(r.previews.map((p) => p.name)).toEqual(["d.jpg", "c.jpg", "b.jpg", "a.jpg"]);
+    expect(r.fulls.map((p) => p.name)).toEqual(["d.jpg", "c.jpg"]);
+  });
+  it("pratinjau yang sudah ada tidak dimuat lagi", () => {
+    const r = reviewWarmPlan(list, (p) => p === "/f/d.jpg" || p === "/f/a.jpg", 1);
+    expect(r.previews.map((p) => p.name)).toEqual(["c.jpg", "b.jpg"]);
+    expect(r.fulls.map((p) => p.name)).toEqual(["d.jpg"]);
+  });
+  it("kosong aman", () => {
+    expect(reviewWarmPlan([], () => false, 3)).toEqual({ previews: [], fulls: [] });
   });
 });

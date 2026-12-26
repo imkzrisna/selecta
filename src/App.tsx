@@ -13,7 +13,7 @@ import "./App.css";
 import AddFolderDialog from "./components/ui/AddFolderDialog";
 import { addMode } from "./lib/addFolder";
 import { bulkAction } from "./lib/reviewBulk";
-import { needsWarm, runPool } from "./lib/warmup";
+import { reviewWarmPlan } from "./lib/warmup";
 import { flyGap, FLY_MAX_CARDS } from "./lib/bulkPace";
 import { queueForFolder, folderStats, nextWithRemaining, dropFolderQueue } from "./lib/activeFolder";
 import { folderProgress } from "./lib/progress";
@@ -420,7 +420,7 @@ function App() {
             .then((p) => convertFileSrc(p))
             .then((url) => {
               if (myGeneration !== prefetchGeneration.current) return;
-              cacheSet(previewCache.current, photo.path, url, targets.length + 10);
+              cacheSet(previewCache.current, photo.path, url, Math.max(targets.length + 10, previewCache.current.size + 1));
               bump();
             })
             .catch((e) => {
@@ -1794,6 +1794,7 @@ function App() {
   ]);
 
   const finishing = useRef(false);
+  const [reviewPrep, setReviewPrep] = useState(false);
   const finishSorting = async () => {
     if (finishing.current) return;
     if (selectedPhotos.length === 0) {
@@ -1802,35 +1803,56 @@ function App() {
     }
     finishing.current = true;
     setIsProcessing(true);
+    let shown = false;
+    let timer = 0;
     try {
-      // Siapkan pratinjau semua foto terpilih sebelum masuk Review.
-      const todo = needsWarm(selectedPhotos, (p) => previewCache.current.has(p));
-      if (todo.length > 0) {
-        const note = (done: number) =>
-          pushToast(`${done} / ${todo.length} foto`, "wait", "review-prep", 60000, {
-            title: "Menyiapkan review",
-            progress: done / todo.length,
-          });
-        note(0);
-        const warm = runPool(
-          todo,
-          4,
-          async (ph) => {
-            const f = await invoke<string>("get_preview", { path: ph.path });
-            const url = convertFileSrc(f);
+      const plan = reviewWarmPlan(selectedPhotos, (p) => previewCache.current.has(p), DECODE_FULL_WINDOW);
+      setPrepareProgress({ done: 0, total: 0 });
+      // Layar persiapan hanya muncul kalau prosesnya terasa lama.
+      timer = window.setTimeout(() => {
+        shown = true;
+        setPrepLeaving(false);
+        setReviewPrep(true);
+      }, 250);
+      const previews =
+        plan.previews.length > 0
+          ? prefetchAllImages(
+              plan.previews,
+              (done, total) => setPrepareProgress({ done, total }),
+              { priority: plan.previews, readyCount: plan.previews.length, onReady: () => {} },
+            )
+          : Promise.resolve();
+      const fulls = Promise.all(
+        plan.fulls.map(async (ph) => {
+          try {
+            if (frontFull.current.has(ph.path)) return;
+            const full = await invoke<string>("get_screen_image", { path: ph.path });
+            const url = convertFileSrc(full);
             const img = new Image();
             img.src = url;
             await img.decode().catch(() => {});
-            cacheSet(previewCache.current, ph.path, url, 600);
-          },
-          note,
-        );
-        await Promise.race([warm, new Promise((r) => window.setTimeout(r, 20000))]);
-        dismissToast("review-prep");
+            frontFull.current.set(ph.path, url);
+            decodeHold.current.set("f:" + ph.path, img);
+          } catch {
+            /* kartu akan memuat sendiri */
+          }
+        }),
+      );
+      await Promise.race([
+        Promise.all([previews, fulls]),
+        new Promise((r) => window.setTimeout(r, 25000)),
+      ]);
+      window.clearTimeout(timer);
+      if (shown && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        setPrepLeaving(true);
+        await new Promise<void>((r) => window.setTimeout(r, PREP_LEAVE_MS));
       }
       setReviewIndex(0);
       setStage("review");
     } finally {
+      window.clearTimeout(timer);
+      setReviewPrep(false);
+      setPrepLeaving(false);
       finishing.current = false;
       setIsProcessing(false);
     }
@@ -2586,6 +2608,17 @@ function App() {
       </Presence>
     </>
   );
+
+  if (reviewPrep) {
+    return (
+      <PreparingScreen
+        toasts={ToastStack}
+        done={prepareProgress.done}
+        total={prepareProgress.total}
+        leaving={prepLeaving}
+      />
+    );
+  }
 
   if (stage === "preparing") {
     return (

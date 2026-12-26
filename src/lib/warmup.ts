@@ -27,3 +27,14 @@ export async function runPool<T>(
   };
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, lane));
 }
+
+// Rencana muat untuk Review: pratinjau yang belum ada, dan foto asli untuk kartu pertama.
+// Urutan Review = foto terpilih dari yang terakhir dipilih.
+export function reviewWarmPlan(
+  selected: PhotoEntry[],
+  has: (path: string) => boolean,
+  fullCount: number,
+): { previews: PhotoEntry[]; fulls: PhotoEntry[] } {
+  const order = [...selected].reverse().filter((p) => p.kind === "image");
+  return { previews: order.filter((p) => !has(p.path)), fulls: order.slice(0, fullCount) };
+}
